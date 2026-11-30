@@ -12,14 +12,7 @@ tests.
 - [traceability.md](traceability.md) — requirement levels, implementation
   evidence, and suggested test approaches.
 - [assumptions-and-open-questions.md](assumptions-and-open-questions.md) —
-  settled product decisions and the remaining stakeholder questions.
-
-The supplied coursework documents remain in this directory as source material:
-
-- `coursework_1.pdf`
-- `software-testing-grading-scheme_0.pdf`
-- `software-testing-portfolio-template.pdf`
-- `software-testing-tutorial-lo1_0.pdf`
+  assumptions, product decisions, resolved conflicts, and open questions.
 
 ## Scope and stakeholders
 
@@ -65,27 +58,8 @@ and the CI test automation in this repository. External identity providers,
 the MySQL service, browsers, and the user's operating environment are
 dependencies rather than components controlled by the application.
 
-## Assumptions and decisions for this baseline
+## Assumptions and decisions
 
-- A “day” is the calendar date used by the application for the selected
-  winch; API day queries use an inclusive start and exclusive next-day bound.
-- A launch number is per winch and drum. A burn is a recorded launch event
-  without a new numbered launch.
-- The current implementation allows repeated day-log entries at the API level;
-  the UI guides the normal sequence. Tests should therefore cover both the
-  intended UI sequence and direct API edge cases.
-- MSAL is the sole production login method. Clerk remains a test/development
-  integration only and must not be presented as a final-deployment login
-  option. The authenticated principal must still be mapped to the relevant
-  squadron/operator before data is accessed.
-- The final deployment shall support offline-first operation on mobile devices:
-  operators may use one shared device through the day, with local logs queued
-  and synchronized when Wi-Fi becomes available.
-- The final deployment shall provide administration for operators, instructors,
-  examiners, and administrators to manage day logs, winches, launches, and
-  operators. Squadron master-data administration remains out of scope.
-- Quality targets in `system-requirements.md` are proposed coursework targets
-  where the codebase does not already state a numeric service-level agreement.
-- The repository is the implementation baseline, not proof that every
-  requirement is currently satisfied. The traceability document identifies
-  evidence gaps that must be addressed by the portfolio's test results.
+Assumptions, product decisions, resolved conflicts, and open questions are
+maintained in a single register:
+[assumptions-and-open-questions.md](assumptions-and-open-questions.md).

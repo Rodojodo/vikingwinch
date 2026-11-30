@@ -10,8 +10,8 @@ tested.
 
 | Level | Requirement IDs | Main implementation evidence | Primary test level |
 |---|---|---|---|
-| System | FR-001–FR-006, FR-007, FR-013, FR-017, FR-020–FR-062, SR-001–SR-015, QR-004–QR-019 | `vikingwinch-frontend/src/pages/App.tsx`, `WinchOpsPage.tsx`, `WinchTab.tsx`; API routers under `backend/domain/`; `backend/main.py`; planned STARS, offline, admin, toolkit, repair, and trainee modules | End-to-end and system integration |
-| Integration | FR-008–FR-012, FR-018–FR-024, FR-027, FR-030–FR-035, FR-037–FR-062, SR-002–SR-015 | `backend/domain/*/router.py`, `repository.py`, `schema.py`; frontend API clients/providers; planned local queue/sync/admin/STARS services; `backend/conftest.py` | API/component integration |
+| System | FR-001–FR-006, FR-007, FR-013, FR-017, FR-020–FR-062, SR-001–SR-016, QR-005–QR-019 | `vikingwinch-frontend/src/pages/App.tsx`, `WinchOpsPage.tsx`, `WinchTab.tsx`; API routers under `backend/domain/`; `backend/main.py`; planned STARS, offline, admin, toolkit, repair, and trainee modules | End-to-end and system integration |
+| Integration | FR-008–FR-012, FR-018–FR-024, FR-027, FR-030–FR-035, FR-037–FR-062, SR-002–SR-016 | `backend/domain/*/router.py`, `repository.py`, `schema.py`; frontend API clients/providers; planned local queue/sync/admin/STARS services; `backend/conftest.py` | API/component integration |
 | Unit | FR-009, FR-018, FR-027, FR-029, FR-039–FR-040, FR-043–FR-044, FR-048–FR-053, FR-058–FR-065, SR-001, SR-004, SR-010–SR-012, QR-011–QR-014 | Pydantic validators, repositories, reducers/providers, mappers, qualification/permission helpers, offline queue/conflict/escalation helpers, aircraft-log estimate helpers, export helpers | Unit/property tests |
 | Operational/CI | QR-002, QR-003, QR-010, QR-015, QR-017–QR-019, CR-001–CR-008 | `.github/workflows/backend-ci.yml`, `.github/workflows/frontend-ci.yml`, branch protection, `backend/pyproject.toml`, frontend `package.json` | Pipeline/review/build checks |
 
@@ -45,7 +45,7 @@ tested.
 Create a representative seeded squadron containing multiple winches/operators
 and at least 35 launches. Measure authenticated read, write, and export
 latencies separately. Report environment, sample count, median, p95, and
-failure count against QR-004 and QR-005. Do not infer production performance
+failure count against QR-005 and QR-016. Do not infer production performance
 from unit-test runtime.
 
 ### Reliability and fault handling
@@ -78,9 +78,9 @@ Review the core path:
 8. finish the day;
 9. export the log.
 
-For each step, check keyboard access, focus order, visible labels, disabled
-states, validation feedback, error recovery, and responsive layout. Component
-tests should cover the highest-risk state changes; manual evidence can cover
+For each step, check touch-target size and reachability in portrait
+orientation, visible labels, disabled states, validation feedback, error
+recovery, and responsive layout. Component tests should cover the highest-risk state changes; manual evidence can cover
 visual and assistive-technology observations.
 
 ## Existing evidence and remaining gaps
