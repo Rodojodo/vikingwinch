@@ -1,0 +1,427 @@
+npm notice run vikingwinch-frontend@0.0.0 npx
+npm notice run 'vitest' run --coverage
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.11 [39m[90m/home/rodojodo/Code/vikingwinch/vikingwinch-frontend[39m
+      [2mCoverage enabled with [22m[33mv8[39m
+
+ [32m✓[39m src/features/launch-ops/state/launchReducer.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m src/core/http/fetchClient.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 33[2mms[22m[39m
+[90mstderr[2m | src/app/utils/exportLog.test.ts[2m > [22m[2mexportLog[2m > [22m[2mthrows custom error if export process fails
+[22m[39mFailed to generate winch log spreadsheet: Error: Network error
+    at [90m/home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39msrc/app/utils/exportLog.test.ts:160:48
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:302:11
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:1903:26
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel [90m(file:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2323:10[90m)[39m
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2272:10[90m)[39m
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2956:64
+
+ [32m✓[39m src/app/utils/exportLog.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 85[2mms[22m[39m
+ [32m✓[39m src/features/launch-ops/hooks/useLaunchOps.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[32m 180[2mms[22m[39m
+ [32m✓[39m src/features/day-ops/hooks/useDayOps.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[32m 132[2mms[22m[39m
+[90mstderr[2m | src/pages/WinchOpsPage.test.tsx[2m > [22m[2mWinchOpsPage[2m > [22m[2mrenders with fallback account name
+[22m[39mAn update to WinchOpsPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ [32m✓[39m src/pages/WinchTab.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 398[2mms[22m[39m
+[90mstderr[2m | src/pages/WinchOpsPage.test.tsx[2m > [22m[2mWinchOpsPage[2m > [22m[2mrenders with unknown operator if no account
+[22m[39mAn update to WinchOpsPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+[90mstderr[2m | src/features/winch-ops/components/DailyInspectionPanel.test.tsx[2m > [22m[2mDailyInspectionPanel[2m > [22m[2mrenders the component with inputs
+[22m[39mAn update to DailyInspectionPanel inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to DailyInspectionPanel inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+[90mstderr[2m | src/pages/WinchOpsPage.test.tsx[2m > [22m[2mWinchOpsPage[2m > [22m[2mhandles sign out
+[22m[39mAn update to WinchOpsPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+[90mstderr[2m | src/pages/WinchOpsPage.test.tsx[2m > [22m[2mWinchOpsPage[2m > [22m[2mcan add new tabs up to available winches
+[22m[39mAn update to ForwardRef(Tabs) inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+[90mstderr[2m | src/pages/WinchOpsPage.test.tsx[2m > [22m[2mWinchOpsPage[2m > [22m[2mcan close a tab
+[22m[39mAn update to ForwardRef(Tabs) inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to WinchOpsPage inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+[90mstderr[2m | src/pages/WinchOpsPage.test.tsx[2m > [22m[2mWinchOpsPage[2m > [22m[2mclosing active tab switches to the last available tab
+[22m[39mAn update to ForwardRef(Tabs) inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+[90mstderr[2m | src/pages/App.clerk.test.tsx[2m > [22m[2mApp (Clerk mode)[2m > [22m[2mshows an account mapping error when the authenticated user is not an operator
+[22m[39mFailed to load authenticated operator: Error: not mapped
+    at [90m/home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39msrc/pages/App.clerk.test.tsx:86:57
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:302:11
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:1903:26
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel [90m(file:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2323:10[90m)[39m
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2272:10[90m)[39m
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2956:64
+
+ [32m✓[39m src/pages/App.clerk.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1987[2mms[22m[39m
+     [33m[2m✓[22m[39m shows loading state while profile is loading [33m 1752[2mms[22m[39m
+[90mstderr[2m | src/pages/WinchOpsPage.test.tsx[2m > [22m[2mWinchOpsPage[2m > [22m[2msafeguard return in handleAddTab
+[22m[39mAn update to ForwardRef(Tabs) inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+[90mstderr[2m | src/pages/WinchOpsPage.test.tsx[2m > [22m[2mWinchOpsPage[2m > [22m[2mcan add tab before winches are loaded
+[22m[39mAn update to ForwardRef(Tabs) inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+[90mstderr[2m | src/pages/WinchOpsPage.test.tsx[2m > [22m[2mWinchOpsPage[2m > [22m[2mcan switch tabs
+[22m[39mAn update to ForwardRef(Tabs) inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+[90mstderr[2m | src/pages/App.test.tsx[2m > [22m[2mApp[2m > [22m[2mdoes not render the operational page when the operator profile is unavailable
+[22m[39mFailed to load authenticated operator: Error: Incomplete profile
+    at [90m/home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39msrc/pages/App.test.tsx:117:57
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:302:11
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:1903:26
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel [90m(file:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2323:10[90m)[39m
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout [90m(file:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2272:10[90m)[39m
+    at [90mfile:///home/rodojodo/Code/vikingwinch/vikingwinch-frontend/[39mnode_modules/[4m@vitest/runner[24m/dist/chunk-artifact.js:2956:64
+
+ [32m✓[39m src/pages/App.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[32m 151[2mms[22m[39m
+[90mstderr[2m | src/pages/WinchOpsPage.test.tsx[2m > [22m[2mWinchOpsPage[2m > [22m[2mclosing inactive tab does not change active tab
+[22m[39mAn update to ForwardRef(Tabs) inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ [32m✓[39m src/features/day-ops/components/SignOnPanel.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 2407[2mms[22m[39m
+     [33m[2m✓[22m[39m renders winch ID, operators, and already inspected message [33m 516[2mms[22m[39m
+     [33m[2m✓[22m[39m allows selecting a trainee but it does not change the current operator text [33m 803[2mms[22m[39m
+     [33m[2m✓[22m[39m submits sign on and calls onComplete when clicking Walkaround complete [33m 609[2mms[22m[39m
+ [32m✓[39m src/pages/WinchOpsPage.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 2378[2mms[22m[39m
+     [33m[2m✓[22m[39m renders with active account and squadron id [33m 393[2mms[22m[39m
+     [33m[2m✓[22m[39m handles sign out [33m 367[2mms[22m[39m
+ [32m✓[39m src/features/launch-ops/components/LaunchPanel.test.tsx [2m([22m[2m18 tests[22m[2m)[22m[33m 2487[2mms[22m[39m
+     [33m[2m✓[22m[39m renders LaunchPanel correctly with children [33m 495[2mms[22m[39m
+     [33m[2m✓[22m[39m blocks drum controls until the cable check is signed [33m 305[2mms[22m[39m
+     [33m[2m✓[22m[39m handles promise rejections for launches and undo [33m 374[2mms[22m[39m
+ [32m✓[39m src/features/launch-ops/components/DrumControl.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 1487[2mms[22m[39m
+     [33m[2m✓[22m[39m renders correctly for left drum with relative time [33m 694[2mms[22m[39m
+ [32m✓[39m src/app/providers/SessionIdentityProvider.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[32m 97[2mms[22m[39m
+[90mstderr[2m | src/features/trainee-ops/components/TraineeAssignmentPanel.test.tsx[2m > [22m[2mTraineeAssignmentPanel[2m > [22m[2mrenders the collapsed state by default
+[22m[39mAn update to TraineeAssignmentPanel inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+[90mstderr[2m | src/features/trainee-ops/components/TraineeAssignmentPanel.test.tsx[2m > [22m[2mTraineeAssignmentPanel[2m > [22m[2mrenders the collapsed state by default
+[22m[39mAn update to TraineeAssignmentPanel inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ [32m✓[39m src/features/launch-ops/api/launchClient.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m src/features/trainee-ops/hooks/useTraineeOps.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[32m 107[2mms[22m[39m
+ [32m✓[39m src/features/winch-ops/components/WinchSelectPanel.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 1021[2mms[22m[39m
+     [33m[2m✓[22m[39m displays a loading spinner initially [33m 326[2mms[22m[39m
+     [33m[2m✓[22m[39m renders all current-day states and keeps finished winches selectable [33m 310[2mms[22m[39m
+ [32m✓[39m src/features/winch-ops/api/winchClient.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m src/features/trainee-ops/components/TraineeAssignmentPanel.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1840[2mms[22m[39m
+     [33m[2m✓[22m[39m expands the panel when the add trainee button is clicked [33m 771[2mms[22m[39m
+     [33m[2m✓[22m[39m updates the selected trainee, calls recordSignOn, and collapses on confirm [33m 555[2mms[22m[39m
+ [32m✓[39m src/features/trainee-ops/state/traineeReducer.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/features/remarks-repairs/components/RemarksPanel.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 3831[2mms[22m[39m
+     [33m[2m✓[22m[39m renders RemarksPanel correctly [33m 1109[2mms[22m[39m
+     [33m[2m✓[22m[39m submits remark when button is clicked [33m 533[2mms[22m[39m
+     [33m[2m✓[22m[39m shows error alert when submission fails [33m 436[2mms[22m[39m
+     [33m[2m✓[22m[39m submits remark for right drum [33m 339[2mms[22m[39m
+ [32m✓[39m src/features/auth/config/authConfig.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m src/features/remarks-repairs/components/RepairsPanel.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 6218[2mms[22m[39m
+     [33m[2m✓[22m[39m renders RepairsPanel correctly [33m 879[2mms[22m[39m
+     [33m[2m✓[22m[39m submits repair as remark when button is clicked with worker and supervisor [33m 1116[2mms[22m[39m
+     [33m[2m✓[22m[39m disables submit button if supervisor is missing [33m 585[2mms[22m[39m
+     [33m[2m✓[22m[39m shows error alert when submission fails [33m 792[2mms[22m[39m
+     [33m[2m✓[22m[39m submits repair for right drum [33m 819[2mms[22m[39m
+     [33m[2m✓[22m[39m handles non-Error exception during submit [33m 635[2mms[22m[39m
+     [33m[2m✓[22m[39m ignores aborted fetch errors and successes [33m 386[2mms[22m[39m
+ [32m✓[39m src/features/day-ops/api/dayOpsClient.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/features/trainee-ops/components/TraineeSelect.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1276[2mms[22m[39m
+     [33m[2m✓[22m[39m renders the component with default Empty option [33m 479[2mms[22m[39m
+     [33m[2m✓[22m[39m filters out the current operator [33m 380[2mms[22m[39m
+ [32m✓[39m src/features/day-ops/components/FinishDayPanel.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 1642[2mms[22m[39m
+     [33m[2m✓[22m[39m opens with Finish Day disabled and no download action [33m 739[2mms[22m[39m
+ [32m✓[39m src/features/day-ops/state/dayReducer.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+npm notice run vikingwinch-frontend@0.0.0 npx
+npm notice run 'oxlint' -c .oxlintrc.json --format=default /home/rodojodo/Code/vikingwinch/vikingwinch-frontend/src/features/day-ops/temp-violating-import.ts
+ [32m✓[39m src/app/featureBoundaries.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 520[2mms[22m[39m
+     [33m[2m✓[22m[39m fails when a feature imports from a sibling feature directly [33m 517[2mms[22m[39m
+ [32m✓[39m src/features/remarks-repairs/api/remarksClient.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m src/core/http/operatorsClient.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/features/trainee-ops/components/ActiveDriverToggle.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 857[2mms[22m[39m
+     [33m[2m✓[22m[39m renders operator and trainee buttons when trainee is present [33m 627[2mms[22m[39m
+ [32m✓[39m src/features/winch-ops/api/resetClient.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/features/winch-ops/components/DevResetDayControl.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 314[2mms[22m[39m
+ [32m✓[39m src/features/winch-ops/components/DailyInspectionPanel.test.tsx [2m([22m[2m24 tests[22m[2m)[22m[33m 8864[2mms[22m[39m
+     [33m[2m✓[22m[39m renders the component with inputs [33m 871[2mms[22m[39m
+     [33m[2m✓[22m[39m allows typing in fields and submitting [33m 685[2mms[22m[39m
+     [33m[2m✓[22m[39m requires all DI fields before signing [33m 380[2mms[22m[39m
+     [33m[2m✓[22m[39m requires both drum totals and hours before signing [33m 574[2mms[22m[39m
+     [33m[2m✓[22m[39m handles submit failure gracefully [33m 508[2mms[22m[39m
+     [33m[2m✓[22m[39m shows inline warning when drum value differs from cloud value and clears when restored [33m 381[2mms[22m[39m
+     [33m[2m✓[22m[39m shows inline warning for hours when changed and clears when restored [33m 339[2mms[22m[39m
+     [33m[2m✓[22m[39m allows signing while inline warnings are displayed (non-blocking) [33m 404[2mms[22m[39m
+     [33m[2m✓[22m[39m submits corrections for both drums when both are changed [33m 520[2mms[22m[39m
+     [33m[2m✓[22m[39m submits corrections with null for right drum when only left drum changed [33m 353[2mms[22m[39m
+     [33m[2m✓[22m[39m submits corrections with null for left drum when only right drum changed [33m 349[2mms[22m[39m
+     [33m[2m✓[22m[39m calls onSignDI with entered hours and makes no correction call when only hours changed [33m 397[2mms[22m[39m
+     [33m[2m✓[22m[39m blocks negative and non-integer characters on drum inputs and negative on hours while allowing decimal hours [33m 500[2mms[22m[39m
+     [33m[2m✓[22m[39m preserves panel state, disables hours, and retries corrections without re-posting DI when corrections fail [33m 375[2mms[22m[39m
+     [33m[2m✓[22m[39m submits corrections when cloud totals are null (new winch) and user enters drum totals [33m 362[2mms[22m[39m
+     [33m[2m✓[22m[39m shows warning and submits corrections when user enters values without clicking retrieve data from cloud [33m 319[2mms[22m[39m
+ [32m✓[39m src/features/remarks-repairs/components/DrumToggleGroup.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 402[2mms[22m[39m
+ [32m✓[39m src/features/launch-ops/components/WinchDetailsSticker.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 103[2mms[22m[39m
+ [32m✓[39m src/features/day-ops/components/SkylogValues.test.tsx [2m([22m[2m1 test[22m[2m)[22m[32m 282[2mms[22m[39m
+ [32m✓[39m src/features/remarks-repairs/components/RemarksRepairsPanel.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1632[2mms[22m[39m
+     [33m[2m✓[22m[39m renders Remarks and Repairs toggle buttons [33m 921[2mms[22m[39m
+     [33m[2m✓[22m[39m toggles Remarks panel [33m 465[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m37 passed[39m[22m[90m (37)[39m
+[2m      Tests [22m [1m[32m234 passed[39m[22m[90m (234)[39m
+[2m   Start at [22m 17:11:27
+[2m   Duration [22m 13.23s[2m (transform 2.42s, setup 6.82s, import 34.23s, tests 40.84s, environment 38.63s)[22m
+
+[34m % [39m[2mCoverage report from [22m[33mv8[39m
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   91.28 |    80.41 |   92.27 |   92.34 |                   
+ app/hooks         |     100 |      100 |     100 |     100 |                   
+  ...onIdentity.ts |     100 |      100 |     100 |     100 |                   
+ app/providers     |     100 |      100 |     100 |     100 |                   
+  ...yProvider.tsx |     100 |      100 |     100 |     100 |                   
+ app/types         |       0 |        0 |       0 |       0 |                   
+  session.ts       |       0 |        0 |       0 |       0 |                   
+ app/utils         |   93.25 |    69.81 |     100 |   93.75 |                   
+  exportLog.ts     |   93.25 |    69.81 |     100 |   93.75 | ...,89-91,130-134 
+ core/http         |   97.22 |    91.17 |   85.71 |   97.05 |                   
+  fetchClient.ts   |     100 |    91.17 |     100 |     100 | 1-2,38            
+  ...torsClient.ts |      75 |      100 |      50 |      75 | 12                
+ core/types        |       0 |        0 |       0 |       0 |                   
+  DrumPosition.ts  |       0 |        0 |       0 |       0 |                   
+  OperatorRead.ts  |       0 |        0 |       0 |       0 |                   
+  index.ts         |       0 |        0 |       0 |       0 |                   
+ ...es/auth/config |     100 |      100 |     100 |     100 |                   
+  authConfig.ts    |     100 |      100 |     100 |     100 |                   
+ ...res/auth/types |       0 |        0 |       0 |       0 |                   
+  api.ts           |       0 |        0 |       0 |       0 |                   
+  domain.ts        |       0 |        0 |       0 |       0 |                   
+  index.ts         |       0 |        0 |       0 |       0 |                   
+  state.ts         |       0 |        0 |       0 |       0 |                   
+ ...es/day-ops/api |     100 |      100 |     100 |     100 |                   
+  dayOpsClient.ts  |     100 |      100 |     100 |     100 |                   
+  dayOpsMapper.ts  |     100 |      100 |     100 |     100 |                   
+ ...ops/components |    92.3 |    77.04 |     100 |   95.77 |                   
+  ...hDayPanel.tsx |   96.15 |     86.2 |     100 |     100 | 24,29-41          
+  SignOnPanel.tsx  |   89.79 |       70 |     100 |   93.18 | 40-42             
+  SkylogValues.tsx |     100 |       50 |     100 |     100 | 65                
+ .../day-ops/hooks |     100 |      100 |     100 |     100 |                   
+  useDayOps.ts     |     100 |      100 |     100 |     100 |                   
+ ...-ops/providers |   82.14 |    68.18 |   85.71 |   81.48 |                   
+  ...sProvider.tsx |   82.14 |    68.18 |   85.71 |   81.48 | 34,49,63-66       
+ .../day-ops/state |     100 |      100 |     100 |     100 |                   
+  dayReducer.ts    |     100 |      100 |     100 |     100 |                   
+ .../day-ops/types |       0 |        0 |       0 |       0 |                   
+  api.ts           |       0 |        0 |       0 |       0 |                   
+  domain.ts        |       0 |        0 |       0 |       0 |                   
+  index.ts         |       0 |        0 |       0 |       0 |                   
+  state.ts         |       0 |        0 |       0 |       0 |                   
+ ...launch-ops/api |     100 |      100 |     100 |     100 |                   
+  launchClient.ts  |     100 |      100 |     100 |     100 |                   
+  launchMapper.ts  |     100 |      100 |     100 |     100 |                   
+ ...ops/components |   94.17 |    87.05 |   95.83 |   96.51 |                   
+  DrumControl.tsx  |   85.18 |       86 |     100 |   89.47 | 20-21             
+  LaunchPanel.tsx  |   97.29 |    87.87 |   94.11 |   98.46 | 45                
+  ...lsSticker.tsx |     100 |      100 |     100 |     100 |                   
+ ...unch-ops/hooks |     100 |      100 |     100 |     100 |                   
+  useLaunchOps.ts  |     100 |      100 |     100 |     100 |                   
+ ...-ops/providers |   98.07 |    91.17 |     100 |     100 |                   
+  ...sProvider.tsx |   98.07 |    91.17 |     100 |     100 | 39-40,60          
+ ...unch-ops/state |     100 |      100 |     100 |     100 |                   
+  launchReducer.ts |     100 |      100 |     100 |     100 |                   
+ ...unch-ops/types |       0 |        0 |       0 |       0 |                   
+  api.ts           |       0 |        0 |       0 |       0 |                   
+  domain.ts        |       0 |        0 |       0 |       0 |                   
+  index.ts         |       0 |        0 |       0 |       0 |                   
+  state.ts         |       0 |        0 |       0 |       0 |                   
+ ...ks-repairs/api |     100 |      100 |     100 |     100 |                   
+  remarksClient.ts |     100 |      100 |     100 |     100 |                   
+ ...irs/components |    92.3 |       88 |     100 |   94.52 |                   
+  ...ggleGroup.tsx |     100 |      100 |     100 |     100 |                   
+  RemarksPanel.tsx |   94.73 |    89.47 |     100 |     100 | 24,77             
+  ...airsPanel.tsx |     100 |      100 |     100 |     100 |                   
+  RepairsPanel.tsx |   89.36 |    84.78 |     100 |    90.9 | 34-37             
+ ...-repairs/types |       0 |        0 |       0 |       0 |                   
+  api.ts           |       0 |        0 |       0 |       0 |                   
+  domain.ts        |       0 |        0 |       0 |       0 |                   
+  index.ts         |       0 |        0 |       0 |       0 |                   
+  state.ts         |       0 |        0 |       0 |       0 |                   
+ ...ops/components |   87.23 |    71.42 |   94.11 |   88.63 |                   
+  ...verToggle.tsx |     100 |      100 |     100 |     100 |                   
+  ...mentPanel.tsx |   88.23 |    55.55 |     100 |   90.62 | 30-32             
+  ...neeSelect.tsx |     100 |      100 |     100 |     100 |                   
+  TraineeWing.tsx  |       0 |      100 |       0 |       0 | 25-36             
+ ...inee-ops/hooks |     100 |      100 |     100 |     100 |                   
+  useTraineeOps.ts |     100 |      100 |     100 |     100 |                   
+ ...-ops/providers |     100 |      100 |     100 |     100 |                   
+  ...sProvider.tsx |     100 |      100 |     100 |     100 |                   
+ ...inee-ops/state |     100 |      100 |     100 |     100 |                   
+  ...neeReducer.ts |     100 |      100 |     100 |     100 |                   
+ ...inee-ops/types |       0 |        0 |       0 |       0 |                   
+  api.ts           |       0 |        0 |       0 |       0 |                   
+  domain.ts        |       0 |        0 |       0 |       0 |                   
+  index.ts         |       0 |        0 |       0 |       0 |                   
+  state.ts         |       0 |        0 |       0 |       0 |                   
+ .../winch-ops/api |     100 |    33.33 |     100 |     100 |                   
+  resetClient.ts   |     100 |      100 |     100 |     100 |                   
+  winchClient.ts   |     100 |      100 |     100 |     100 |                   
+  winchMapper.ts   |     100 |    33.33 |     100 |     100 | 6                 
+ ...ops/components |   92.97 |    89.75 |      96 |   93.22 |                   
+  ...tionPanel.tsx |   95.04 |     91.4 |     100 |   95.72 | 159-160,174-176   
+  ...ayControl.tsx |      80 |       75 |   66.66 |      80 | 23,35-36,60       
+  ...lectPanel.tsx |   93.18 |    88.46 |     100 |    92.5 | 22-24             
+ ...inch-ops/types |       0 |        0 |       0 |       0 |                   
+  api.ts           |       0 |        0 |       0 |       0 |                   
+  domain.ts        |       0 |        0 |       0 |       0 |                   
+  index.ts         |       0 |        0 |       0 |       0 |                   
+  state.ts         |       0 |        0 |       0 |       0 |                   
+ pages             |   81.71 |    70.21 |   81.33 |   82.71 |                   
+  App.tsx          |    86.2 |    76.08 |   81.25 |   87.03 | 123-133,169       
+  LoginPage.tsx    |   11.11 |        0 |       0 |   11.11 | 10-21             
+  WinchOpsPage.tsx |    91.3 |    83.33 |   94.73 |   90.47 | 62,165-167        
+  WinchTab.tsx     |   81.29 |    64.77 |   81.08 |   83.33 | ...41-342,356-357 
+ themes            |    98.3 |    66.66 |   92.85 |     100 |                   
+  styles.ts        |   98.27 |    66.66 |   92.85 |     100 | 447-458           
+  theme.ts         |     100 |      100 |     100 |     100 |                   
+-------------------|---------|----------|---------|---------|-------------------

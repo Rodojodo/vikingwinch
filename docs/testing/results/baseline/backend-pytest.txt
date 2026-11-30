@@ -1,0 +1,22 @@
+warning: No `requires-python` value found in the workspace. Defaulting to `>=3.12`.
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.3, pluggy-1.6.0
+rootdir: /home/rodojodo/Code/vikingwinch/backend
+configfile: pyproject.toml
+testpaths: domain, tests
+plugins: mock-3.15.1, cov-7.1.0, asyncio-1.4.0, anyio-4.13.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 94 items
+
+domain/auth/test_auth.py ....                                            [  4%]
+domain/day_log/test_repository.py ............                           [ 17%]
+domain/launch/test_repository.py .....................                   [ 39%]
+domain/launch/test_router.py .....................                       [ 61%]
+domain/operator/test_identity.py ........                                [ 70%]
+domain/operator/test_repository.py ......                                [ 76%]
+domain/reset/test_service.py ...                                         [ 79%]
+domain/squadron/test_repository.py ..                                    [ 81%]
+domain/winch/test_repository.py ......                                   [ 88%]
+domain/winch/test_router.py ...........                                  [100%]
+
+============================== 94 passed in 2.03s ==============================
