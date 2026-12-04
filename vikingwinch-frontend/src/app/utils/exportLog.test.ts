@@ -2,6 +2,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {exportLog, type WinchLogState} from './exportLog.ts';
 import * as fileSaver from 'file-saver';
 import {getDayLog} from '../../features/day-ops/api/dayOpsClient.ts';
+import type {DayLogResponse} from '../../features/day-ops/types/api.ts';
 import {getBroughtForward, getWinch} from '../../features/winch-ops/api/winchClient.ts';
 import {getOperatorsForSquadron} from '../../core/http/operatorsClient.ts';
 
@@ -234,5 +235,94 @@ describe('exportLog', () => {
         await exportLog(mockState);
 
         expect(fileSaver.saveAs).toHaveBeenCalled();
+    });
+
+    // FR-035: the exported cable-check identity (H12 print, J12 sign) comes from
+    // the cable-check day-log record, not the finish-day submitter.
+    // Equivalence partitions over the day's logs (strategy §5, test-plan §2.3).
+    describe('FR-035 cable-check identity', () => {
+        const dayLog = (id: number, type: DayLogResponse['type'], operatorSn: string, time: string): DayLogResponse => ({
+            id,
+            winch_id: 1,
+            squadron_id: 'sqn1',
+            hours: type === 'di' || type === 'finish_day' ? 100 : null,
+            type,
+            operator_sn: operatorSn,
+            trainee: null,
+            timestamp: `2026-09-09T${time}:00Z`,
+        });
+
+        const emptyDay: WinchLogState = {
+            squadron: 'sqn1',
+            winchId: 1,
+            operatorSn: 'OP1',
+            traineeSn: null,
+            dayFinished: true,
+            activeLauncherSn: 'OP1',
+            leftHistory: [],
+            rightHistory: [],
+        };
+
+        const cableCheckCells = () => ({
+            print: mockExcelCells['H12']?.value ?? null,
+            sign: mockExcelCells['J12']?.value ?? null,
+        });
+
+        beforeEach(() => {
+            vi.mocked(getOperatorsForSquadron).mockResolvedValue([
+                {service_no: 'OP1', name: 'Operator One', squadron_id: 'sqn1'},
+                {service_no: 'OP2', name: 'Operator Two', squadron_id: 'sqn1'},
+                {service_no: 'OP3', name: 'Operator Three', squadron_id: 'sqn1'},
+            ]);
+        });
+
+        it('P1: cable check and finish day by the same operator exports that operator', async () => {
+            vi.mocked(getDayLog).mockResolvedValueOnce([
+                dayLog(1, 'di', 'OP1', '08:00'),
+                dayLog(2, 'cable_check', 'OP2', '08:10'),
+                dayLog(3, 'finish_day', 'OP2', '17:00'),
+            ]);
+
+            await exportLog(emptyDay);
+
+            expect(cableCheckCells()).toEqual({print: 'Operator Two', sign: 'Operator Two'});
+        });
+
+        it('P2: cable check and finish day by different operators exports the cable-check operator', async () => {
+            // FR-035 acceptance fixture.
+            vi.mocked(getDayLog).mockResolvedValueOnce([
+                dayLog(1, 'di', 'OP1', '08:00'),
+                dayLog(2, 'cable_check', 'OP2', '08:10'),
+                dayLog(3, 'finish_day', 'OP3', '17:00'),
+            ]);
+
+            await exportLog(emptyDay);
+
+            expect(cableCheckCells()).toEqual({print: 'Operator Two', sign: 'Operator Two'});
+        });
+
+        it('P3: no cable check leaves the cable-check cells blank', async () => {
+            vi.mocked(getDayLog).mockResolvedValueOnce([
+                dayLog(1, 'di', 'OP1', '08:00'),
+                dayLog(2, 'finish_day', 'OP3', '17:00'),
+            ]);
+
+            await exportLog(emptyDay);
+
+            expect(cableCheckCells()).toEqual({print: null, sign: null});
+        });
+
+        it('P4: more than one cable check exports the first one returned', async () => {
+            vi.mocked(getDayLog).mockResolvedValueOnce([
+                dayLog(1, 'di', 'OP1', '08:00'),
+                dayLog(2, 'cable_check', 'OP2', '08:10'),
+                dayLog(3, 'cable_check', 'OP3', '12:00'),
+                dayLog(4, 'finish_day', 'OP1', '17:00'),
+            ]);
+
+            await exportLog(emptyDay);
+
+            expect(cableCheckCells()).toEqual({print: 'Operator Two', sign: 'Operator Two'});
+        });
     });
 });
