@@ -1,5 +1,6 @@
 from datetime import date, datetime, timezone
 import pytest
+import pytest_asyncio
 
 from domain.day_log.model import Day_Log
 from domain.day_log.repository import (
@@ -22,6 +23,23 @@ def make_day_log(**overrides) -> Day_Log:
         hours=100.5
     )
     return Day_Log(**{**defaults, **overrides})
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def parent_rows(seed, db_session):
+    """Squadron, winches and operators the day logs below refer to.
+
+    The test DB enforces foreign keys (conftest), as MySQL does, so a day log
+    can only be inserted once these exist.
+    """
+    await seed.squadron("123 VGS")
+    await seed.winch(1, "123 VGS")
+    await seed.winch(2, "123 VGS")
+    await seed.operator("12345678", "123 VGS")
+    await seed.operator("OFF-1002", "123 VGS")
+    await seed.operator("OP-1", "123 VGS")
+    await seed.operator("OP-2", "123 VGS")
+    await db_session.commit()
 
 
 @pytest.mark.asyncio

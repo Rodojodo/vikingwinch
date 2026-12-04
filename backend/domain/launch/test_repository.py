@@ -29,6 +29,29 @@ def make_launch(**overrides) -> Launch:
     return Launch(**{**defaults, **overrides})
 
 
+def operator_rows(*service_nos: str) -> list[Operator]:
+    """Operators in 123 VGS, so launches that name them satisfy the operator FK."""
+    return [
+        Operator(
+            service_no=service_no,
+            auth_subject=f"oid-{service_no}",
+            name=f"Op {service_no}",
+            squadron_id="123 VGS",
+            qualification_level="operator",
+        )
+        for service_no in service_nos
+    ]
+
+
+def parent_rows(winch_ids=(1,), operator_sns=("12345678",)) -> list:
+    """Squadron 123 VGS with the given winches and operators (FKs are enforced)."""
+    return [
+        Squadron(id="123 VGS"),
+        *[Winch(id=winch_id, registration=f"W{winch_id}", squadron_id="123 VGS") for winch_id in winch_ids],
+        *operator_rows(*operator_sns),
+    ]
+
+
 # ============================================================
 # Tests for add_launch functionality
 # ============================================================
@@ -40,7 +63,7 @@ async def test_add_launch_success(db_session):
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=1, registration="AB 12 CD", squadron_id="123 VGS")
 
-    db_session.add_all([squadron, winch])
+    db_session.add_all([squadron, winch, *operator_rows("12345678")])
     await db_session.commit()
 
     squadron_id = "123 VGS"
@@ -67,7 +90,7 @@ async def test_add_launch_success_with_right_drum(db_session):
     """Test adding a launch with the right drum."""
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=2, registration="EF 34 GH", squadron_id="123 VGS")
-    db_session.add_all([squadron, winch])
+    db_session.add_all([squadron, winch, *operator_rows("87654321")])
     await db_session.commit()
 
     result = await add_launch(
@@ -95,7 +118,7 @@ async def test_add_remark_to_launch_left_success(db_session):
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
     launch = make_launch()
-    db_session.add_all([squadron, winch, launch])
+    db_session.add_all([squadron, winch, *operator_rows("12345678"), launch])
     await db_session.commit()
 
     new_launch = await add_remark_to_launch(db_session, launch_id=launch.launch_id, remark="PLF")
@@ -113,7 +136,7 @@ async def test_add_remark_to_launch_right_success(db_session):
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
     launch = make_launch(drum="right")
-    db_session.add_all([squadron, winch, launch])
+    db_session.add_all([squadron, winch, *operator_rows("12345678"), launch])
     await db_session.commit()
 
     new_launch = await add_remark_to_launch(db_session, launch_id=launch.launch_id, remark="PLF")
@@ -129,9 +152,9 @@ async def test_add_remark_to_launch_right_success(db_session):
 async def test_add_remark_to_launch_add_2_remarks_success(db_session):
     """Test that multiple remarks are concatenated together."""
     squadron = Squadron(id="123 VGS")
-    winch = Winch(id=2, registration="EF 34 GH", squadron_id="123 VGS")
+    winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
     launch = make_launch()
-    db_session.add_all([squadron, winch, launch])
+    db_session.add_all([squadron, winch, *operator_rows("12345678"), launch])
     await db_session.commit()
 
     await add_remark_to_launch(db_session, launch_id=launch.launch_id, remark="PLF")
@@ -149,10 +172,10 @@ async def test_add_remark_to_launch_add_2_remarks_success(db_session):
 async def test_add_remark_to_launch_ignore_previous_launches(db_session):
     """Test that remarks are added to the most recent launch only."""
     squadron = Squadron(id="123 VGS")
-    winch = Winch(id=2, registration="EF 34 GH", squadron_id="123 VGS")
+    winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
     launch_1 = make_launch()
     launch_2 = make_launch(timestamp=datetime(2026, 6, 6, 9, 30, 0))
-    db_session.add_all([squadron, winch, launch_1, launch_2])
+    db_session.add_all([squadron, winch, *operator_rows("12345678"), launch_1, launch_2])
     await db_session.commit()
 
     new_launch = await add_remark_to_launch(db_session, launch_id=launch_2.launch_id, remark="PLF")
@@ -170,7 +193,7 @@ async def test_add_repair_to_launch_left_success(db_session):
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
     launch = make_launch()
-    db_session.add_all([squadron, winch, launch])
+    db_session.add_all([squadron, winch, *operator_rows("12345678"), launch])
     await db_session.commit()
 
     new_launch = await add_repair_to_launch(db_session, launch_id=launch.launch_id, repair="Weak link", supervisor_id="87654321")
@@ -188,7 +211,7 @@ async def test_add_repair_to_launch_right_success(db_session):
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
     launch = make_launch(drum="right")
-    db_session.add_all([squadron, winch, launch])
+    db_session.add_all([squadron, winch, *operator_rows("12345678"), launch])
     await db_session.commit()
 
     new_launch = await add_repair_to_launch(db_session, launch_id=launch.launch_id, repair="Weak link", supervisor_id="87654321")
@@ -207,7 +230,7 @@ async def test_add_repair_to_launch_ignore_previous_launches(db_session):
     winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
     launch_1 = make_launch()
     launch_2 = make_launch(timestamp=datetime(2026, 6, 6, 9, 30, 0))
-    db_session.add_all([squadron, winch, launch_1, launch_2])
+    db_session.add_all([squadron, winch, *operator_rows("12345678"), launch_1, launch_2])
     await db_session.commit()
 
     new_launch = await add_repair_to_launch(db_session, launch_id=launch_2.launch_id, repair="Weak link", supervisor_id="87654321")
@@ -222,6 +245,7 @@ async def test_add_repair_to_launch_ignore_previous_launches(db_session):
 @pytest.mark.asyncio
 async def test_get_launches_from_date_success(db_session):
     """Test retrieving launches from a specific date and winch."""
+    db_session.add_all(parent_rows(winch_ids=(1, 2)))
     db_session.add_all(
         [
             make_launch(timestamp=datetime(2026, 6, 6, 8, 0, 0)),
@@ -244,6 +268,7 @@ async def test_get_launches_from_date_success(db_session):
 @pytest.mark.asyncio
 async def test_get_launches_from_date_returns_empty_list_when_no_matches(db_session):
     """Test that an empty list is returned when no launches match the criteria."""
+    db_session.add_all(parent_rows(winch_ids=(1, 2)))
     db_session.add_all(
         [
             make_launch(timestamp=datetime(2026, 6, 5, 8, 0, 0)),
@@ -283,7 +308,7 @@ async def test_get_launches_from_date_orders_by_launch_id_asc(db_session):
 async def test_add_launch_burn(db_session):
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
-    db_session.add_all([squadron, winch])
+    db_session.add_all([squadron, winch, *operator_rows("OFF-1002")])
     await db_session.commit()
     
     launch1 = await add_launch(db_session, squadron_id="123 VGS", winch_id=1, operator_sn="OFF-1002", drum="left", is_burn=False)
@@ -302,7 +327,7 @@ async def test_delete_launch_success(db_session):
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
     launch = make_launch()
-    db_session.add_all([squadron, winch, launch])
+    db_session.add_all([squadron, winch, *operator_rows("12345678"), launch])
     await db_session.commit()
     
     deleted = await delete_launch(db_session, launch.launch_id)
@@ -322,7 +347,7 @@ async def test_get_brought_forward(db_session):
     """Test retrieving brought forward values for a winch."""
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
-    db_session.add_all([squadron, winch])
+    db_session.add_all([squadron, winch, Winch(id=2, registration="W2", squadron_id="123 VGS"), *operator_rows("12345678")])
     
     # Add historical launches for previous days
     db_session.add_all(

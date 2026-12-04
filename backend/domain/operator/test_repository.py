@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from domain.squadron.model import Squadron
 from domain.operator.repository import get_operator_from_sn, get_operators_from_sqn
@@ -16,7 +17,7 @@ async def test_get_operator_from_sn_success(db_session):
         squadron_id="123 VGS",
         qualification_level="instructor"
     )
-    db_session.add(mock_operator)
+    db_session.add_all([Squadron(id="123 VGS"), mock_operator])
     await db_session.commit()
 
     # Act
@@ -61,6 +62,9 @@ async def test_get_operators_from_sqn_pass(db_session):
 
 @pytest.mark.asyncio
 async def test_get_operators_from_sqn_no_squadron(db_session):
+    # Operators whose squadron does not exist are orphans. The database now
+    # rejects them (FK enforced, as in MySQL), so this state cannot arise; the
+    # missing-squadron path is covered by ..._no_squadron_no_operators below.
     mock_operator_1 = Operator(
         service_no="12345678",
         auth_subject="0946-n8wny3-yn89",
@@ -76,11 +80,8 @@ async def test_get_operators_from_sqn_no_squadron(db_session):
         qualification_level="instructor"
     )
     db_session.add_all([mock_operator_1, mock_operator_2])
-    await db_session.commit()
-
-    # Act
-    with pytest.raises(ValueError, match="Squadron not found"):
-        await get_operators_from_sqn(db_session, squadron="123 VGS")
+    with pytest.raises(IntegrityError):
+        await db_session.commit()
 
 
 @pytest.mark.asyncio
