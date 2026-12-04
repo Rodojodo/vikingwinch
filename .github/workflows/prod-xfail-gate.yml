@@ -1,0 +1,46 @@
+name: Prod gate - no expected failures
+
+# Blocks a release into prod while any test is still marked as an expected
+# failure, i.e. behaviour that is planned (test written first) but not built.
+# Backend: pytest --runxfail runs xfail tests as ordinary tests, so each one
+# that still fails fails this job. Frontend: Vitest's equivalents
+# (it.fails / it.todo) are not allowed in src/.
+#
+# To enforce it, add a ruleset on the prod branch that requires the status
+# check "No expected failures". This job runs on every PR into prod (no path
+# filter) so the required check always reports.
+
+on:
+  pull_request:
+    branches: [prod]
+    types: [opened, synchronize, reopened]
+
+jobs:
+  no-expected-failures:
+    name: No expected failures
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+
+      - name: Backend tests with xfail markers ignored
+        working-directory: backend
+        run: python -m pytest --runxfail -q -rf
+
+      - name: No expected-failure or todo tests in the frontend
+        run: |
+          if grep -rnE '\b(it|test|describe)\.(fails|todo)\(' vikingwinch-frontend/src; then
+            echo "::error::Frontend tests marked .fails or .todo describe behaviour that is not built yet."
+            exit 1
+          fi

@@ -1,4 +1,8 @@
 [run]
 source = .
+# SQLAlchemy's async layer runs DB calls on greenlets. Without this, coverage
+# stops tracing a handler after its first awaited query, so async routes and
+# auth checks were reported as unrun (docs/testing/results/coverage-greenlet/).
+concurrency = greenlet, thread
 omit =
     tests/*
