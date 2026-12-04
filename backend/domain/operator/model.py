@@ -1,4 +1,4 @@
-from sqlalchemy import String, Enum, ForeignKey
+from sqlalchemy import String, Enum, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database.base import Base
@@ -9,20 +9,10 @@ if TYPE_CHECKING:
 
 class Operator(Base):
     __tablename__ = "operators"
+    __table_args__ = (UniqueConstraint("auth_subject", name="uq_operators_auth_subject"),)
+
     service_no: Mapped[str] = mapped_column(String(20), primary_key=True)
-    auth_provider: Mapped[str] = mapped_column(
-        String(20),
-        nullable=False,
-        default="clerk",
-        server_default="clerk",
-    )
     auth_subject: Mapped[str] = mapped_column(String(255), nullable=False)
-    auth_tenant_id: Mapped[str] = mapped_column(
-        String(255),
-        nullable=False,
-        default="",
-        server_default="",
-    )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     squadron_id: Mapped[str] = mapped_column(ForeignKey("squadrons.id"), nullable=False)
     qualification_level: Mapped[str] = mapped_column(Enum('trainee', 'operator', 'instructor', 'examiner'), nullable=False)
