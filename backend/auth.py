@@ -47,7 +47,7 @@ def _required_env(name: str) -> str:
     return value
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=1)
 def _jwks_client(jwks_url: str) -> jwt.PyJWKClient:
     return jwt.PyJWKClient(jwks_url)
 
@@ -64,51 +64,12 @@ def _decode_token(token: str, issuer: str, audience: str, jwks_url: str) -> dict
     )
 
 
-def _provider_configs() -> dict[str, dict[str, str]]:
-    configs: dict[str, dict[str, str]] = {}
-    for provider in ("clerk", "msal"):
-        prefix = provider.upper()
-        issuer = os.getenv(f"{prefix}_ISSUER")
-        audience = os.getenv(f"{prefix}_AUDIENCE")
-        jwks_url = os.getenv(f"{prefix}_JWKS_URL")
-        if issuer and audience and jwks_url:
-            configs[provider] = {
-                "issuer": issuer,
-                "audience": audience,
-                "jwks_url": jwks_url,
-            }
-        elif any((issuer, audience, jwks_url)):
-            missing = [
-                name
-                for name, value in (
-                    (f"{prefix}_ISSUER", issuer),
-                    (f"{prefix}_AUDIENCE", audience),
-                    (f"{prefix}_JWKS_URL", jwks_url),
-                )
-                if not value
-            ]
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=f"Incomplete authentication provider configuration: {', '.join(missing)}",
-            )
-    if not configs:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="No authentication provider is configured",
-        )
-    return configs
-
-
-def _unverified_issuer(token: str) -> str:
-    try:
-        claims = jwt.decode(token, options={"verify_signature": False})
-        return str(claims["iss"])
-    except (jwt.DecodeError, KeyError, TypeError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid bearer token",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from exc
+def _clerk_config() -> dict[str, str]:
+    return {
+        "issuer": _required_env("CLERK_ISSUER"),
+        "audience": _required_env("CLERK_AUDIENCE"),
+        "jwks_url": _required_env("CLERK_JWKS_URL"),
+    }
 
 
 async def get_current_principal(
@@ -123,82 +84,55 @@ async def get_current_principal(
         )
 
     token = credentials.credentials
-    issuer = _unverified_issuer(token)
-    configs = _provider_configs()
-    provider = next(
-        (
-            name
-            for name, config in configs.items()
-            if config["issuer"].rstrip("/") == issuer.rstrip("/")
-        ),
-        None,
-    )
-    if provider is None:
-        logger.warning(
-            "Rejected bearer token: issuer did not match configured providers (token issuer=%s)",
-            issuer,
-        )
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Unknown token issuer",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    config = _clerk_config()
 
     try:
-        claims = _decode_token(token, **configs[provider])
+        claims = _decode_token(token, **config)
     except jwt.ExpiredSignatureError as exc:
-        logger.warning("Rejected expired %s bearer token", provider)
+        logger.warning("Rejected expired bearer token")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Bearer token expired",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
     except jwt.InvalidAudienceError as exc:
-        logger.warning("Rejected %s bearer token: audience mismatch", provider)
+        logger.warning("Rejected bearer token: audience mismatch")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Bearer token audience is invalid",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
     except jwt.InvalidIssuerError as exc:
-        logger.warning("Rejected %s bearer token: issuer mismatch", provider)
+        logger.warning("Rejected bearer token: issuer mismatch")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Bearer token issuer is invalid",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
     except jwt.PyJWKClientError as exc:
-        logger.exception("Could not retrieve a signing key for %s", provider)
+        logger.exception("Could not retrieve a Clerk signing key")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication signing keys are unavailable",
         ) from exc
     except (jwt.PyJWTError, ValueError, OSError) as exc:
-        logger.warning("Rejected %s bearer token: %s", provider, type(exc).__name__)
+        logger.warning("Rejected bearer token: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired bearer token",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    identity_claim = claims.get("oid") if provider == "msal" else claims.get("sub")
-    if not identity_claim:
+    subject = str(claims.get("sub") or "")
+    if not subject:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authenticated token is missing its provider identity",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    subject = str(identity_claim)
-    tenant_id = str(claims["tid"]) if provider == "msal" and claims.get("tid") else None
-    if provider == "msal" and tenant_id is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authenticated token is missing its tenant identity",
+            detail="Authenticated token is missing its subject",
             headers={"WWW-Authenticate": "Bearer"},
         )
     operator = await resolve_operator(db, subject)
     return Principal(
-        provider=provider,
+        provider="clerk",
         mode="individual_operator",
         subject=subject,
         squadron_id=operator.squadron_id,
