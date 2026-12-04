@@ -11,7 +11,7 @@ findings, and the coursework portfolio.
 | ID | Priority | Requirement | Acceptance condition |
 |---|---|---|---|
 | FR-001 | Must | The application shall require an authenticated user before displaying or modifying operational data. | An unauthenticated API request receives HTTP 401 and the client presents the login flow. |
-| FR-002 | Must | The final deployment shall use Microsoft Entra ID (MSAL) as its sole user login method. Clerk may exist only as a non-production development/test integration and shall not be offered as a production login option. | A production configuration exposes only the MSAL login path; authenticated MSAL users receive an access token and operator/squadron context. |
+| FR-002 | Must | Clerk shall be the sole authentication provider. Microsoft accounts shall be supported through Clerk's Microsoft connection. Sign-up shall be by invitation only. | Only the Clerk sign-in is offered. Users signing in with email, or with Microsoft through Clerk, receive an access token and the operator/squadron context from their invitation. An uninvited user cannot create an account. |
 | FR-003 | Must | The application shall resolve the authenticated user's squadron and prevent access to another squadron's data. | A principal requesting another squadron is rejected with HTTP 403 and no data is returned. |
 | FR-004 | Must | The application shall resolve the active operator identity and use it when recording activity unless an explicitly permitted trainee/launcher identity is selected. | Stored records contain the selected service number and it belongs to the authorized squadron. |
 | FR-005 | Must | The user shall be able to select an available winch belonging to the authorized squadron. | The winch selector lists only authorized winches; selecting one opens its day workflow. |
@@ -160,7 +160,7 @@ the gap belongs in the limitations section rather than being hidden.
 | CR-004 | Must | The API shall support CORS only for configured origins and the methods/headers required by the client. | Allowed origins succeed; unconfigured origins are not granted credentials. |
 | CR-005 | Should | The Excel export shall remain compatible with the supplied `winch_log.xltx` template structure. | Workbook generation preserves required sheet/cell layout and opens as a valid workbook. |
 | CR-006 | Must | Environment-specific credentials and database settings shall be supplied through environment configuration, not committed source literals. | Clean configuration review finds no required secret embedded in application code. |
-| CR-007 | Must | The final deployment shall use MSAL-compatible Microsoft Entra ID configuration and shall not expose Clerk as a production authentication choice. | Production configuration and UI review show MSAL only. |
+| CR-007 | Must | The deployment shall configure authentication only through Clerk (`CLERK_*` on the backend; the Clerk publishable key and `VITE_CLERK_JWT_TEMPLATE` on the frontend). Microsoft sign-in shall be enabled as a Clerk connection, not as a separate integration. | Production configuration contains no identity-provider settings other than Clerk's, and the Clerk dashboard shows the Microsoft connection enabled with restricted sign-up. |
 | CR-008 | Must | The final deployment shall support the agreed mobile browser/device matrix and intermittent-connectivity operating model. | Clean-install/device tests pass for every approved matrix entry. |
 
 ## 5. Out of scope
