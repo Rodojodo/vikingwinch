@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from dotenv import load_dotenv
 
+from database.credentials import resolve_db_password
+
 load_dotenv()
 
 # Use environment variables with Railway MySQL fallbacks
@@ -21,12 +23,7 @@ configured_db_password = (
     or os.environ.get("MYSQL_PASSWORD")
 )
 
-if ENVIRONMENT == "production" and not configured_db_password:
-    from azure.identity import DefaultAzureCredential
-    credential = DefaultAzureCredential()
-    DB_PASSWORD = credential.get_token("https://ossrdbms-aad.database.windows.net/.default").token
-else:
-    DB_PASSWORD = configured_db_password
+DB_PASSWORD = resolve_db_password(ENVIRONMENT, configured_db_password)
 
 # MySQL async dialect: asyncmy (faster) or aiomysql (more stable)
 DATABASE_URL = f"mysql+asyncmy://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
