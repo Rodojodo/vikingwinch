@@ -196,7 +196,7 @@ async def get_current_principal(
             detail="Authenticated token is missing its tenant identity",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    operator = await resolve_operator(db, provider, subject, tenant_id)
+    operator = await resolve_operator(db, subject)
     return Principal(
         provider=provider,
         mode="individual_operator",
