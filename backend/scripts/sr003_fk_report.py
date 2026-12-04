@@ -10,13 +10,24 @@ the inspection can be checked by someone else (test-plan §3):
   migrations  the DDL Alembic would run for ``upgrade head`` (offline, MySQL dialect)
   live        the foreign keys a running database reports (optional)
 
-Run it against the Railway test environment from ``backend/``, linked to the
-test environment's MySQL service (secrets stay in the Railway CLI; the private
-host is not reachable from a laptop, so use the public URL). The single quotes
-make the variable expand inside Railway's environment, not your shell:
+The live column comes from either:
 
-    railway run -- sh -c '.venv/bin/python scripts/sr003_fk_report.py \\
-        --url "$MYSQL_PUBLIC_URL" --out ../docs/testing/results/sr003/fk-report-live.md'
+  --live-tsv FILE   the output of LIVE_FK_QUERY run inside Railway (no public
+                    access needed; the usual way, see below), or
+  --url URL         a database URL reachable from this machine.
+
+Railway test environment ("benchmarking"), from ``backend/``. Step 1 runs the
+read-only query inside the MySQL container over ``railway ssh``, so the
+database stays private. ``railway ssh`` wraps ``ssh``, which hands the command
+to the container's shell as one string: keep the whole remote command inside
+one pair of single quotes, so the variables (and the password) expand only in
+the container. Step 2 builds the report locally. Both are single lines:
+
+    railway ssh -s MySQL -e benchmarking -- 'mysql -B -u "$MYSQLUSER" -p"$MYSQLPASSWORD" "$MYSQLDATABASE" -e "SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY TABLE_NAME, COLUMN_NAME"' > ../docs/testing/results/sr003/live-fks.tsv
+
+    .venv/bin/python scripts/sr003_fk_report.py --live-tsv ../docs/testing/results/sr003/live-fks.tsv --out ../docs/testing/results/sr003/fk-report-live.md
+
+If step 1 fails, step 2 stops with an error rather than writing a report.
 
 Exit status: 0 if every reference has a foreign key in every source checked,
 1 otherwise. Limitation: the migrations reader sees FKs that a migration
@@ -61,6 +72,15 @@ REFERENCES: dict[tuple[str, str], tuple[str, str]] = {
     ("launches", "operator_sn"): ("operators", "service_no"),
 }
 TABLES = sorted({table for table, _ in REFERENCES})
+
+# Run inside the database (e.g. over ``railway ssh``) to list its foreign keys.
+# Its tab-separated output (``mysql -B``) is what --live-tsv reads.
+LIVE_FK_QUERY = (
+    "SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME "
+    "FROM information_schema.KEY_COLUMN_USAGE "
+    "WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL "
+    "ORDER BY TABLE_NAME, COLUMN_NAME"
+)
 
 # A foreign key as (table, column, referred table, referred column).
 ForeignKey = tuple[str, str, str, str]
@@ -154,6 +174,22 @@ def live_fks(url: str) -> set[ForeignKey]:
         engine.dispose()
 
 
+def parse_live_tsv(text: str) -> set[ForeignKey]:
+    """Foreign keys from LIVE_FK_QUERY's tab-separated output.
+
+    The header row and any line that is not four tab-separated fields (CLI
+    banners, warnings) are skipped.
+    """
+    found: set[ForeignKey] = set()
+    for line in text.splitlines():
+        fields = [field.strip() for field in line.split("\t")]
+        if len(fields) != 4 or fields[0].upper() == "TABLE_NAME":
+            continue
+        table, column, ref_table, ref_column = fields
+        found.add((table, column, ref_table, ref_column))
+    return found
+
+
 def report(sources: dict[str, set[ForeignKey] | None]) -> tuple[str, bool]:
     """A markdown table of every reference against every source, and whether all pass."""
     names = list(sources)
@@ -179,22 +215,54 @@ def report(sources: dict[str, set[ForeignKey] | None]) -> tuple[str, bool]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument(
+    live = parser.add_mutually_exclusive_group()
+    live.add_argument(
         "--url",
         default=os.getenv("SR003_DATABASE_URL"),
-        help="Database URL for the live column (default: $SR003_DATABASE_URL). Omit to skip it.",
+        help="Database URL for the live column (default: $SR003_DATABASE_URL).",
+    )
+    live.add_argument(
+        "--live-tsv",
+        type=Path,
+        help="File holding the tab-separated output of LIVE_FK_QUERY, run inside the database.",
     )
     parser.add_argument("--out", type=Path, help="Also write the report to this file.")
     args = parser.parse_args(argv)
 
+    # An empty live source must fail loudly, not report "not checked" as if it ran.
+    if args.live_tsv is not None:
+        try:
+            live_source = parse_live_tsv(args.live_tsv.read_text())
+        except OSError as exc:
+            parser.error(f"cannot read --live-tsv file: {exc}")
+        if not live_source:
+            parser.error(
+                f"no foreign keys found in {args.live_tsv}. Is it the output of LIVE_FK_QUERY "
+                "(did the railway ssh command fail)?"
+            )
+        live_label = f"`{args.live_tsv.name}` (LIVE_FK_QUERY output)"
+    elif args.url is not None:
+        if not args.url.strip():
+            # e.g. --url "$MYSQL_PUBLIC_URL" when the variable is unset.
+            parser.error(
+                "--url is empty. Is the variable set in this environment? "
+                "MYSQL_PUBLIC_URL only exists when the MySQL service has a public TCP proxy."
+            )
+        live_source = live_fks(args.url)
+        live_label = "a database URL"  # never print the URL: it holds the password
+    else:
+        live_source = None
+        live_label = "not checked (no --live-tsv or --url)"
+
     sources = {
         "models": model_fks(),
         "migrations": migration_fks(),
-        "live": live_fks(args.url) if args.url else None,
+        "live": live_source,
     }
     table, ok = report(sources)
     text = (
         "# SR-003 foreign-key inspection\n\n"
+        + f"Live column source: {live_label}.\n\n"
         + table
         + "\nResult: " + ("PASS, every reference is a foreign key in every source checked." if ok
                          else "FAIL, at least one reference has no foreign key.") + "\n"

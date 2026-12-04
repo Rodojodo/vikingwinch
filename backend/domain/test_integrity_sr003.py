@@ -91,6 +91,68 @@ def test_sr003_report_lists_every_source_side_by_side(tmp_path, capsys):
             assert f"| `{table}.{column}` | `{ref_table}.{ref_column}` | FK | FK | FK |" in report
 
 
+def test_sr003_report_refuses_an_empty_live_url(capsys):
+    # --url "$MYSQL_PUBLIC_URL" with the variable unset must not pass as a run.
+    with pytest.raises(SystemExit) as exit_info:
+        fk_report.main(["--url", ""])
+    assert exit_info.value.code == 2
+    assert "--url is empty" in capsys.readouterr().err
+
+
+# What `railway ssh ... mysql -B -e LIVE_FK_QUERY` writes: a header row, then one
+# tab-separated row per FK. The warning line stands for any non-data noise.
+LIVE_TSV = (
+    "mysql: [Warning] Using a password on the command line interface can be insecure.\n"
+    "TABLE_NAME\tCOLUMN_NAME\tREFERENCED_TABLE_NAME\tREFERENCED_COLUMN_NAME\n"
+    "day_log\toperator_sn\toperators\tservice_no\n"
+    "day_log\tsquadron_id\tsquadrons\tid\n"
+    "day_log\twinch_id\twinches\tid\n"
+    "launches\toperator_sn\toperators\tservice_no\n"
+    "launches\tsquadron_id\tsquadrons\tid\n"
+    "launches\twinch_id\twinches\tid\n"
+    "operators\tsquadron_id\tsquadrons\tid\n"
+    "winches\tsquadron_id\tsquadrons\tid\n"
+)
+
+
+def test_sr003_live_tsv_parser_skips_header_and_noise():
+    fks = fk_report.parse_live_tsv(LIVE_TSV)
+    assert len(fks) == 8
+    assert ("day_log", "winch_id", "winches", "id") in fks
+    assert not any(fk[0] == "TABLE_NAME" for fk in fks)
+
+
+def test_sr003_report_from_live_tsv(tmp_path, capsys):
+    live_tsv = tmp_path / "live-fks.tsv"
+    live_tsv.write_text(LIVE_TSV)
+
+    status = fk_report.main(["--live-tsv", str(live_tsv)])
+
+    report = capsys.readouterr().out
+    assert status == 1  # trainee (F-07)
+    assert "Live column source: `live-fks.tsv` (LIVE_FK_QUERY output)." in report
+    assert "| `day_log.trainee` | `operators.service_no` | **missing** | **missing** | **missing** |" in report
+    assert "| `launches.operator_sn` | `operators.service_no` | FK | FK | FK |" in report
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        pytest.param(["--live-tsv", "EMPTY"], id="tsv-without-foreign-keys"),
+        pytest.param(["--live-tsv", "MISSING"], id="tsv-file-missing"),
+        pytest.param(["--live-tsv", "EMPTY", "--url", "sqlite:///x.db"], id="both-live-sources"),
+    ],
+)
+def test_sr003_report_refuses_a_bad_live_source(args, tmp_path, capsys):
+    # The ssh step failing must not produce a report that looks like a live run.
+    empty = tmp_path / "empty.tsv"
+    empty.write_text("Error: could not connect\n")
+    paths = {"EMPTY": str(empty), "MISSING": str(tmp_path / "missing.tsv")}
+    with pytest.raises(SystemExit) as exit_info:
+        fk_report.main([paths.get(arg, arg) for arg in args])
+    assert exit_info.value.code == 2
+
+
 def test_sr003_report_without_live_url_checks_models_and_migrations_only(capsys, monkeypatch):
     monkeypatch.delenv("SR003_DATABASE_URL", raising=False)
     fk_report.main([])
