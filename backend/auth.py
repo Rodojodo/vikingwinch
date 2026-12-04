@@ -52,12 +52,18 @@ def _jwks_client(jwks_url: str) -> jwt.PyJWKClient:
 
 
 def _decode_token(token: str, issuer: str, audience: str, jwks_url: str) -> dict[str, Any]:
+    expected_issuer = issuer.rstrip("/")
+    # Reject another issuer's token before the key lookup. Its `kid` is not in
+    # Clerk's JWKS, so the lookup would force a refetch and fail as if the keys
+    # were unavailable. The unverified claim is only ever used to reject.
+    if jwt.decode(token, options={"verify_signature": False}).get("iss") != expected_issuer:
+        raise jwt.InvalidIssuerError("Token issuer is not the configured Clerk issuer")
     signing_key = _jwks_client(jwks_url).get_signing_key_from_jwt(token)
     return jwt.decode(
         token,
         signing_key.key,
         algorithms=["RS256", "RS384", "RS512", "ES256", "ES384", "ES512"],
-        issuer=issuer.rstrip("/"),
+        issuer=expected_issuer,
         audience=audience,
         options={"require": ["exp", "iat", "sub"]},
     )
@@ -108,8 +114,8 @@ async def get_current_principal(
             detail="Bearer token issuer is invalid",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
-    except jwt.PyJWKClientError as exc:
-        logger.exception("Could not retrieve a Clerk signing key")
+    except jwt.PyJWKClientConnectionError as exc:
+        logger.exception("Could not retrieve Clerk signing keys")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication signing keys are unavailable",

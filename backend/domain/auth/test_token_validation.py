@@ -1,3 +1,4 @@
+import json
 import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -16,6 +17,11 @@ AUDIENCE = "vikingwinch_api"
 SIGNING_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 DB = object()
+CLERK_KID = "clerk-key"
+CLERK_JWKS = {"keys": [{
+    **json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(SIGNING_KEY.public_key())),
+    "kid": CLERK_KID, "use": "sig", "alg": "RS256",
+}]}
 BEARER_CHALLENGE = {"WWW-Authenticate": "Bearer"}
 
 
@@ -36,10 +42,25 @@ def resolver(monkeypatch):
     return mock
 
 
-def _token(key=SIGNING_KEY, algorithm="RS256", **overrides) -> str:
+@pytest.fixture
+def jwks_fetches(resolver, monkeypatch):
+    """Route key lookup through a real PyJWKClient serving Clerk's JWKS; returns the fetch spy."""
+    client = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks.json")
+    fetch = Mock(return_value=CLERK_JWKS)
+    monkeypatch.setattr(client, "fetch_data", fetch)
+    monkeypatch.setattr(auth, "_jwks_client", lambda url: client)
+    return fetch
+
+
+def _token(key=SIGNING_KEY, algorithm="RS256", kid=None, **overrides) -> str:
     now = int(time.time())
     claims = {"iss": ISSUER, "aud": AUDIENCE, "sub": "user_123", "iat": now, "exp": now + 300} | overrides
-    return jwt.encode({k: v for k, v in claims.items() if v is not None}, key, algorithm=algorithm)
+    return jwt.encode(
+        {k: v for k, v in claims.items() if v is not None},
+        key,
+        algorithm=algorithm,
+        headers={"kid": kid} if kid else None,
+    )
 
 
 async def _authenticate(token):
@@ -133,11 +154,42 @@ async def test_missing_clerk_configuration_returns_503(resolver, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_unavailable_signing_keys_returns_503(resolver, monkeypatch):
-    unavailable = SimpleNamespace(get_signing_key_from_jwt=Mock(side_effect=jwt.PyJWKClientError("down")))
+    unavailable = SimpleNamespace(get_signing_key_from_jwt=Mock(side_effect=jwt.PyJWKClientConnectionError("down")))
     monkeypatch.setattr(auth, "_jwks_client", lambda url: unavailable)
 
     error = await _rejection(_token())
 
     assert error.status_code == 503
     assert error.detail == "Authentication signing keys are unavailable"
+    resolver.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_valid_token_verified_through_real_jwks_client(resolver, jwks_fetches):
+    principal = await _authenticate(_token(kid=CLERK_KID))
+
+    assert principal.operator_sn == "SGT-2005"
+    jwks_fetches.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_stale_microsoft_token_rejected_before_key_lookup(resolver, jwks_fetches):
+    token = _token(key=OTHER_KEY, kid="microsoft-key", iss="https://login.microsoftonline.com/0000/v2.0")
+
+    error = await _rejection(token)
+
+    assert error.status_code == 401
+    assert error.detail == "Bearer token issuer is invalid"
+    assert error.headers == BEARER_CHALLENGE
+    jwks_fetches.assert_not_called()
+    resolver.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_unknown_signing_key_rejected_as_unauthorized(resolver, jwks_fetches):
+    error = await _rejection(_token(key=OTHER_KEY, kid="rotated-away"))
+
+    assert error.status_code == 401
+    assert error.detail == "Invalid or expired bearer token"
+    assert error.headers == BEARER_CHALLENGE
     resolver.assert_not_awaited()

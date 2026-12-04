@@ -101,21 +101,22 @@ The backend implementation is in `backend/auth.py`. Protected routers depend on 
 
 1. Require an HTTP Bearer token.
 2. Load the Clerk issuer, audience, and JWKS URL (`503` if any is missing).
-3. Download or reuse Clerk's JWKS client.
-4. Verify the JWT signature using an allowed asymmetric algorithm.
-5. Verify the configured issuer and audience.
-6. Require `exp`, `iat`, and a non-empty `sub` claim.
-7. Resolve `sub` to a local operator and convert the result into a `Principal`.
+3. Reject the token with `401` if its issuer is not Clerk's, before any key lookup.
+4. Download or reuse Clerk's JWKS client and find the token's signing key (`401` if the key is unknown).
+5. Verify the JWT signature using an allowed asymmetric algorithm.
+6. Verify the configured issuer and audience.
+7. Require `exp`, `iat`, and a non-empty `sub` claim.
+8. Resolve `sub` to a local operator and convert the result into a `Principal`.
 
-The backend reads no claim from the token before its signature, issuer, audience, and time-based claims have been verified.
+Step 3 reads the token's issuer before verification, but only to reject a token from another issuer early; without it, that token's unknown signing key would force a key refetch. Nothing read from an unverified token is ever used to accept it.
 
 ### 4.1 Failure responses
 
 Authentication failures use standard HTTP semantics:
 
-- `401 Unauthorized`: missing, malformed, expired, wrong-issuer, invalid-signature, invalid-issuer, or invalid-audience token.
+- `401 Unauthorized`: missing, malformed, expired, wrong-issuer, unknown-signing-key, invalid-signature, or invalid-audience token.
 - `403 Forbidden`: a valid token exists, but it is not mapped to the required squadron or operator.
-- `503 Service Unavailable`: the server is missing Clerk configuration or cannot retrieve signing keys.
+- `503 Service Unavailable`: the server is missing Clerk configuration or cannot reach Clerk's JWKS endpoint.
 
 The backend logs rejection reasons without logging token contents.
 
