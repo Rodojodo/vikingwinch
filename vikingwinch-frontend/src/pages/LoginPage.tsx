@@ -1,23 +1,9 @@
 import React from 'react';
 import {Box, Button, Container, Paper, Typography} from '@mui/material';
-import {useMsal} from '@azure/msal-react';
-import {SignInButton, SignUpButton} from '@clerk/react';
+import {SignInButton} from '@clerk/react';
 import winchLogo from '../assets/SkylaunchWinchPixel.png';
-import {AUTH_PROVIDER} from './App';
 
 export const LoginPage: React.FC = () => {
-    // MSAL preserved for production
-    const {instance} = useMsal();
-    const [error, setError] = React.useState<string | null>(null);
-
-    const handleLogin = async () => {
-        setError(null);
-        instance.loginRedirect({scopes: ["User.Read"]}).catch((err) => {
-            console.error(err);
-            setError("Failed to initiate login. Please try again.");
-        });
-    };
-
     return (
         <Box
             sx={{
@@ -90,93 +76,35 @@ export const LoginPage: React.FC = () => {
                     </Typography>
 
                     <Typography variant="body1" sx={{mb: 4, color: 'text.secondary', textAlign: 'center'}}>
-                        {AUTH_PROVIDER === 'clerk'
-                            ? 'Welcome back. Please sign in or create an account to continue to the winch operations dashboard.'
-                            : 'Welcome back. Please sign in with your Microsoft account to continue to the winch operations dashboard.'}
+                        Welcome back. Please sign in to continue to the winch operations dashboard.
                     </Typography>
 
-                    {error && (
-                        <Typography color="error" sx={{ mb: 3, textAlign: 'center' }}>
-                            {error}
-                        </Typography>
-                    )}
-
-                    {AUTH_PROVIDER === 'clerk' ? (
-                        <Box sx={{display: 'flex', flexDirection: 'column', gap: 2, width: '100%'}}>
-                            <SignInButton mode="modal">
-                                <Button
-                                    variant="contained"
-                                    size="large"
-                                    fullWidth
-                                    sx={{
-                                        py: 1.5,
-                                        px: 4,
-                                        fontSize: '1.1rem',
-                                        fontWeight: 600,
-                                        borderRadius: '12px',
-                                        background: 'linear-gradient(to right, #3b82f6, #2563eb)',
-                                        boxShadow: '0 4px 20px rgba(59, 130, 246, 0.4)',
-                                        transition: 'all 0.2s',
-                                        '&:hover': {
-                                            transform: 'translateY(-2px)',
-                                            boxShadow: '0 6px 24px rgba(59, 130, 246, 0.6)',
-                                            background: 'linear-gradient(to right, #60a5fa, #3b82f6)',
-                                        }
-                                    }}
-                                >
-                                    Sign In
-                                </Button>
-                            </SignInButton>
-
-                            <SignUpButton mode="modal">
-                                <Button
-                                    variant="outlined"
-                                    size="large"
-                                    fullWidth
-                                    sx={{
-                                        py: 1.5,
-                                        px: 4,
-                                        fontSize: '1rem',
-                                        fontWeight: 600,
-                                        borderRadius: '12px',
-                                        borderColor: 'rgba(255, 255, 255, 0.2)',
-                                        color: '#fff',
-                                        transition: 'all 0.2s',
-                                        '&:hover': {
-                                            borderColor: 'primary.main',
-                                            background: 'rgba(59, 130, 246, 0.1)',
-                                            transform: 'translateY(-2px)',
-                                        }
-                                    }}
-                                >
-                                    Create an Account (Sign Up)
-                                </Button>
-                            </SignUpButton>
-                        </Box>
-                    ) : (
-                        <Button
-                            variant="contained"
-                            size="large"
-                            onClick={handleLogin}
-                            sx={{
-                                py: 1.5,
-                                px: 4,
-                                fontSize: '1.1rem',
-                                fontWeight: 600,
-                                borderRadius: '12px',
-                                background: 'linear-gradient(to right, #3b82f6, #2563eb)',
-                                boxShadow: '0 4px 20px rgba(59, 130, 246, 0.4)',
-                                transition: 'all 0.2s',
-                                '&:hover': {
-                                    transform: 'translateY(-2px)',
-                                    boxShadow: '0 6px 24px rgba(59, 130, 246, 0.6)',
-                                    background: 'linear-gradient(to right, #60a5fa, #3b82f6)',
-                                }
-                            }}
-                        >
-                            Sign in with Microsoft
-                        </Button>
-                    )}
+                    <Box sx={{display: 'flex', flexDirection: 'column', gap: 2, width: '100%'}}>
+                        <SignInButton mode="modal">
+                            <Button
+                                variant="contained"
+                                size="large"
+                                fullWidth
+                                sx={{
+                                    py: 1.5,
+                                    px: 4,
+                                    fontSize: '1.1rem',
+                                    fontWeight: 600,
+                                    borderRadius: '12px',
+                                    background: 'linear-gradient(to right, #3b82f6, #2563eb)',
+                                    boxShadow: '0 4px 20px rgba(59, 130, 246, 0.4)',
+                                    transition: 'all 0.2s',
+                                    '&:hover': {
+                                        transform: 'translateY(-2px)',
+                                        boxShadow: '0 6px 24px rgba(59, 130, 246, 0.6)',
+                                        background: 'linear-gradient(to right, #60a5fa, #3b82f6)',
+                                    }
+                                }}
+                            >
+                                Sign In
+                            </Button>
+                        </SignInButton>
+                    </Box>
                 </Paper>
             </Container>
         </Box>
