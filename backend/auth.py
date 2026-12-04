@@ -30,11 +30,10 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 @dataclass(frozen=True)
 class Principal:
-    provider: str
-    mode: str
     subject: str
     squadron_id: str
     operator_sn: str | None = None
+    bypass_authorization: bool = False
 
 
 def _required_env(name: str) -> str:
@@ -132,8 +131,6 @@ async def get_current_principal(
         )
     operator = await resolve_operator(db, subject)
     return Principal(
-        provider="clerk",
-        mode="individual_operator",
         subject=subject,
         squadron_id=operator.squadron_id,
         operator_sn=operator.service_no,
@@ -148,12 +145,11 @@ async def authorize_winch(
     winch = await db.get(Winch, winch_id)
     if winch is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Winch not found")
-    if principal.provider == "test":
+    if principal.bypass_authorization:
         return winch
-    if principal.mode == "individual_operator":
-        operator = await db.scalar(select(Operator).where(Operator.service_no == principal.operator_sn))
-        if operator is None or operator.squadron_id != winch.squadron_id or winch.squadron_id != principal.squadron_id:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator is not authorized for this winch")
+    operator = await db.scalar(select(Operator).where(Operator.service_no == principal.operator_sn))
+    if operator is None or operator.squadron_id != winch.squadron_id or winch.squadron_id != principal.squadron_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator is not authorized for this winch")
     return winch
 
 
@@ -165,9 +161,9 @@ async def authorize_operator(
     operator = await db.scalar(select(Operator).where(Operator.service_no == operator_sn))
     if operator is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Operator not found")
-    if principal.provider == "test":
+    if principal.bypass_authorization:
         return operator
-    if principal.mode == "individual_operator" and operator.service_no != principal.operator_sn:
+    if operator.service_no != principal.operator_sn:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator does not match the authenticated user")
     if operator.squadron_id != principal.squadron_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator is outside your authorized squadron")
@@ -175,7 +171,7 @@ async def authorize_operator(
 
 
 def authorize_squadron(principal: Principal, squadron_id: str) -> None:
-    if principal.provider == "test":
+    if principal.bypass_authorization:
         return
     if squadron_id != principal.squadron_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Squadron is not authorized")

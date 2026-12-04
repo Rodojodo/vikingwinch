@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 
 import auth
-from auth import get_current_principal
+from auth import Principal, get_current_principal
 
 ISSUER = "https://clerk.vikingwinch.test"
 AUDIENCE = "vikingwinch_api"
@@ -60,6 +60,8 @@ async def test_valid_clerk_token_resolves_operator(resolver):
     assert principal.subject == "user_123"
     assert principal.squadron_id == "123 VGS"
     assert principal.operator_sn == "SGT-2005"
+    assert principal == Principal(subject="user_123", squadron_id="123 VGS", operator_sn="SGT-2005")
+    assert principal.bypass_authorization is False
     resolver.assert_awaited_once_with(DB, "user_123")
 
 

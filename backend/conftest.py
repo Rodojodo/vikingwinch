@@ -43,11 +43,10 @@ async def db_session() -> AsyncSession:
 def override_dependency(db_session):
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[get_current_principal] = lambda: Principal(
-        provider="test",
-        mode="individual_operator",
         subject="test-subject",
         squadron_id="123 VGS",
         operator_sn="test-operator",
+        bypass_authorization=True,
     )
     yield
     app.dependency_overrides.clear()
