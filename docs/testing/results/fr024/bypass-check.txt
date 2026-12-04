@@ -1,0 +1,13 @@
+# FR-024 decision table with the principal factory switched to provider="test" (temporary edit, reverted).
+# Shows which rules the auth.py:217/234/244 bypass hides from router tests (finding F-03).
+# Command: python -m pytest -q domain/launch/test_authz_fr024.py
+FAILED domain/launch/test_authz_fr024.py::test_fr024_create_launch[R2-principal-operator-unknown]
+FAILED domain/launch/test_authz_fr024.py::test_fr024_create_launch[R4-principal-claims-other-squadron]
+FAILED domain/launch/test_authz_fr024.py::test_fr024_create_launch[R6-payload-operator-not-principal]
+FAILED domain/launch/test_authz_fr024.py::test_fr024_create_correction[R2-principal-operator-unknown]
+FAILED domain/launch/test_authz_fr024.py::test_fr024_create_correction[R4-principal-claims-other-squadron]
+FAILED domain/launch/test_authz_fr024.py::test_fr024_create_correction[R6-payload-operator-not-principal]
+FAILED domain/launch/test_authz_fr024.py::test_fr024_delete_launch[D2-principal-operator-unknown]
+FAILED domain/launch/test_authz_fr024.py::test_fr024_delete_launch[D3-principal-operator-in-other-squadron]
+FAILED domain/launch/test_authz_fr024.py::test_fr024_delete_launch[D4-principal-claims-other-squadron]
+9 failed, 14 passed in 0.62s

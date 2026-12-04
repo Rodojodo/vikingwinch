@@ -1,0 +1,34 @@
+# FR-035 equivalence partitions + real-template test, run 2026-12-04T16:33:44Z on 27f4351 + working tree
+# Command: npx vitest run --reporter=verbose src/app/utils/exportLog.test.ts src/app/utils/exportLog.template.test.ts
+
+ RUN  v4.1.11 vikingwinch-frontend
+
+ ✓ src/app/utils/exportLog.template.test.ts > exportLog with the real winch_log.xltx template > FR-035: writes the cable-check operator into the cable-check cells of the template 148ms
+stderr | src/app/utils/exportLog.test.ts > exportLog > throws custom error if export process fails
+Failed to generate winch log spreadsheet: Error: Network error
+    at vikingwinch-frontend/src/app/utils/exportLog.test.ts:161:48
+    at file://vikingwinch-frontend/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+    at file://vikingwinch-frontend/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+    at file://vikingwinch-frontend/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel (file://vikingwinch-frontend/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)
+    at file://vikingwinch-frontend/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file://vikingwinch-frontend/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)
+    at file://vikingwinch-frontend/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64
+
+ ✓ src/app/utils/exportLog.test.ts > exportLog > exports log correctly 21ms
+ ✓ src/app/utils/exportLog.test.ts > exportLog > throws error if winchId is null 2ms
+ ✓ src/app/utils/exportLog.test.ts > exportLog > throws custom error if export process fails 4ms
+ ✓ src/app/utils/exportLog.test.ts > exportLog > exports log correctly when histories are empty and handles unknown operators 1ms
+ ✓ src/app/utils/exportLog.test.ts > exportLog > handles null brought forward when all launch numbers are null 1ms
+ ✓ src/app/utils/exportLog.test.ts > exportLog > FR-035 cable-check identity > P1: cable check and finish day by the same operator exports that operator 1ms
+ ✓ src/app/utils/exportLog.test.ts > exportLog > FR-035 cable-check identity > P2: cable check and finish day by different operators exports the cable-check operator 1ms
+ ✓ src/app/utils/exportLog.test.ts > exportLog > FR-035 cable-check identity > P3: no cable check leaves the cable-check cells blank 1ms
+ ✓ src/app/utils/exportLog.test.ts > exportLog > FR-035 cable-check identity > P4: more than one cable check exports the first one returned 1ms
+
+ Test Files  2 passed (2)
+      Tests  10 passed (10)
+   Start at  16:33:44
+   Duration  808ms (transform 78ms, setup 161ms, import 218ms, tests 184ms, environment 549ms)
+

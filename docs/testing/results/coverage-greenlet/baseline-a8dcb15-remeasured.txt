@@ -1,0 +1,9 @@
+# Baseline commit a8dcb15 (94 tests) re-measured with 'concurrency = greenlet, thread' and --branch,
+# the same method as baseline/backend-coverage.txt apart from the concurrency setting. Run 2026-12-04T16:29:30Z.
+# Command (in an export of a8dcb15/backend): coverage run --branch -m pytest && coverage report -m
+Name                                 Stmts   Miss Branch BrPart  Cover   Missing
+auth.py                                126     71     40      6    39%   41-47, 52, 56-57, 68-99, 103-107, 125-200, 216, 219-223, 233, 236-240, 246->exit
+domain/day_log/router.py                34     10      4      1    66%   25, 44-46, 55-63
+domain/launch/router.py                116     24     26      7    78%   36, 100, 106, 156, 160, 162-164, 177, 184-189, 201, 208-213, 224-225
+domain/winch/router.py                  61     16      0      0    74%   27-31, 39-43, 55-56, 101-102, 111-112
+TOTAL                                 2137    211    166     28    88%

@@ -1,0 +1,42 @@
+# SR-003 inspection tests, run 2026-12-04T16:20:37Z on 27f4351 + working tree
+# Command: python -m pytest -v -rxX domain/test_integrity_sr003.py
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.3, pluggy-1.6.0 -- .venv/bin/python
+hypothesis profile 'default'
+rootdir: /home/rodojodo/Code/vikingwinch/backend
+configfile: pyproject.toml
+plugins: mock-3.15.1, cov-7.1.0, platformdirs-4.14.9, asyncio-1.4.0, hypothesis-6.170.27, anyio-4.13.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 26 items
+
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_models[day_log.squadron_id] PASSED [  3%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_models[day_log.winch_id] PASSED [  7%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_models[day_log.operator_sn] PASSED [ 11%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_models[day_log.trainee] XFAIL [ 15%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_models[launches.squadron_id] PASSED [ 19%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_models[launches.winch_id] PASSED [ 23%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_models[launches.operator_sn] PASSED [ 26%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_migrations[day_log.squadron_id] PASSED [ 30%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_migrations[day_log.winch_id] PASSED [ 34%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_migrations[day_log.operator_sn] PASSED [ 38%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_migrations[day_log.trainee] XFAIL [ 42%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_migrations[launches.squadron_id] PASSED [ 46%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_migrations[launches.winch_id] PASSED [ 50%]
+domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_migrations[launches.operator_sn] PASSED [ 53%]
+domain/test_integrity_sr003.py::test_sr003_migration_parser_reads_added_foreign_keys PASSED [ 57%]
+domain/test_integrity_sr003.py::test_sr003_railway_url_gets_a_driver PASSED [ 61%]
+domain/test_integrity_sr003.py::test_sr003_report_lists_every_source_side_by_side PASSED [ 65%]
+domain/test_integrity_sr003.py::test_sr003_report_without_live_url_checks_models_and_migrations_only PASSED [ 69%]
+domain/test_integrity_sr003.py::test_sr003_valid_references_insert[day_log] PASSED [ 73%]
+domain/test_integrity_sr003.py::test_sr003_valid_references_insert[launches] PASSED [ 76%]
+domain/test_integrity_sr003.py::test_sr003_orphan_reference_is_rejected[squadron_id-day_log] PASSED [ 80%]
+domain/test_integrity_sr003.py::test_sr003_orphan_reference_is_rejected[squadron_id-launches] PASSED [ 84%]
+domain/test_integrity_sr003.py::test_sr003_orphan_reference_is_rejected[winch_id-day_log] PASSED [ 88%]
+domain/test_integrity_sr003.py::test_sr003_orphan_reference_is_rejected[winch_id-launches] PASSED [ 92%]
+domain/test_integrity_sr003.py::test_sr003_orphan_reference_is_rejected[operator_sn-day_log] PASSED [ 96%]
+domain/test_integrity_sr003.py::test_sr003_orphan_reference_is_rejected[operator_sn-launches] PASSED [100%]
+
+=========================== short test summary info ============================
+XFAIL domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_models[day_log.trainee] - F-07: day_log.trainee holds an operator service number but has no foreign key
+XFAIL domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_migrations[day_log.trainee] - F-07: day_log.trainee holds an operator service number but has no foreign key
+======================== 24 passed, 2 xfailed in 0.48s =========================

@@ -1,0 +1,36 @@
+# FR-024 decision table, run 2026-12-04T16:18:19Z on 27f4351 + working tree
+# Command: python -m pytest -v domain/launch/test_authz_fr024.py
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.3, pluggy-1.6.0 -- .venv/bin/python
+hypothesis profile 'default'
+rootdir: /home/rodojodo/Code/vikingwinch/backend
+configfile: pyproject.toml
+plugins: mock-3.15.1, cov-7.1.0, platformdirs-4.14.9, asyncio-1.4.0, hypothesis-6.170.27, anyio-4.13.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 23 items
+
+domain/launch/test_authz_fr024.py::test_fr024_create_launch[R0-all-conditions-hold] PASSED [  4%]
+domain/launch/test_authz_fr024.py::test_fr024_create_launch[R1-winch-missing] PASSED [  8%]
+domain/launch/test_authz_fr024.py::test_fr024_create_launch[R2-principal-operator-unknown] PASSED [ 13%]
+domain/launch/test_authz_fr024.py::test_fr024_create_launch[R3-principal-operator-in-other-squadron] PASSED [ 17%]
+domain/launch/test_authz_fr024.py::test_fr024_create_launch[R4-principal-claims-other-squadron] PASSED [ 21%]
+domain/launch/test_authz_fr024.py::test_fr024_create_launch[R5-payload-operator-unknown] PASSED [ 26%]
+domain/launch/test_authz_fr024.py::test_fr024_create_launch[R6-payload-operator-not-principal] PASSED [ 30%]
+domain/launch/test_authz_fr024.py::test_fr024_create_launch[R7-payload-operator-other-squadron] PASSED [ 34%]
+domain/launch/test_authz_fr024.py::test_fr024_create_launch[R8-payload-squadron-other] PASSED [ 39%]
+domain/launch/test_authz_fr024.py::test_fr024_create_correction[R0-all-conditions-hold] PASSED [ 43%]
+domain/launch/test_authz_fr024.py::test_fr024_create_correction[R1-winch-missing] PASSED [ 47%]
+domain/launch/test_authz_fr024.py::test_fr024_create_correction[R2-principal-operator-unknown] PASSED [ 52%]
+domain/launch/test_authz_fr024.py::test_fr024_create_correction[R3-principal-operator-in-other-squadron] PASSED [ 56%]
+domain/launch/test_authz_fr024.py::test_fr024_create_correction[R4-principal-claims-other-squadron] PASSED [ 60%]
+domain/launch/test_authz_fr024.py::test_fr024_create_correction[R5-payload-operator-unknown] PASSED [ 65%]
+domain/launch/test_authz_fr024.py::test_fr024_create_correction[R6-payload-operator-not-principal] PASSED [ 69%]
+domain/launch/test_authz_fr024.py::test_fr024_create_correction[R7-payload-operator-other-squadron] PASSED [ 73%]
+domain/launch/test_authz_fr024.py::test_fr024_create_correction[R8-payload-squadron-other] PASSED [ 78%]
+domain/launch/test_authz_fr024.py::test_fr024_delete_launch[D0-all-conditions-hold] PASSED [ 82%]
+domain/launch/test_authz_fr024.py::test_fr024_delete_launch[D1-launch-missing] PASSED [ 86%]
+domain/launch/test_authz_fr024.py::test_fr024_delete_launch[D2-principal-operator-unknown] PASSED [ 91%]
+domain/launch/test_authz_fr024.py::test_fr024_delete_launch[D3-principal-operator-in-other-squadron] PASSED [ 95%]
+domain/launch/test_authz_fr024.py::test_fr024_delete_launch[D4-principal-claims-other-squadron] PASSED [100%]
+
+============================== 23 passed in 0.60s ==============================

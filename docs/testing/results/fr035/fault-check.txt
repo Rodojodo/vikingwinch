@@ -1,0 +1,18 @@
+# FR-035 fault check: two faults applied to src/app/utils/exportLog.ts one at a time (temporary edits, reverted;
+# git diff of exportLog.ts is empty afterwards). Shows the partitions can fail. Run 2026-12-04T16:33:45Z.
+# M1: const cableCheckOperatorName = getName(finishLog?.operator_sn ?? cableCheckLog.operator_sn);
+# M2: const cableCheckLog = dayLogs.findLast(log => log.type === 'cable_check');
+## M1: cable-check name taken from the finish-day log
+     × FR-035: writes the cable-check operator into the cable-check cells of the template 145ms
+       × P2: cable check and finish day by different operators exports the cable-check operator 5ms
+       × P4: more than one cable check exports the first one returned 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/app/utils/exportLog.template.test.ts > exportLog with the real winch_log.xltx template > FR-035: writes the cable-check operator into the cable-check cells of the template
+ FAIL  src/app/utils/exportLog.test.ts > exportLog > FR-035 cable-check identity > P2: cable check and finish day by different operators exports the cable-check operator
+ FAIL  src/app/utils/exportLog.test.ts > exportLog > FR-035 cable-check identity > P4: more than one cable check exports the first one returned
+      Tests  3 failed | 7 passed (10)
+## M2: last cable check exported instead of the first
+       × P4: more than one cable check exports the first one returned 6ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/app/utils/exportLog.test.ts > exportLog > FR-035 cable-check identity > P4: more than one cable check exports the first one returned
+      Tests  1 failed | 9 passed (10)

@@ -1,0 +1,201 @@
+# FR-027 pairwise rows, RED run: xfail markers ignored so the real failures show (TDD red; finding F-01).
+# Run 2026-12-04T16:19:14Z on 27f4351 + working tree. Production code unchanged.
+# Command: python -m pytest -v --runxfail domain/launch/test_repair_fr027.py
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.3, pluggy-1.6.0 -- .venv/bin/python
+hypothesis profile 'default'
+rootdir: /home/rodojodo/Code/vikingwinch/backend
+configfile: pyproject.toml
+plugins: mock-3.15.1, cov-7.1.0, platformdirs-4.14.9, asyncio-1.4.0, hypothesis-6.170.27, anyio-4.13.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 9 items
+
+domain/launch/test_repair_fr027.py::test_fr027_repair[V-all-valid] FAILED [ 11%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[E1-launch-missing] PASSED [ 22%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[E2-blank-text] FAILED [ 33%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[E3-worker-is-supervisor] FAILED [ 44%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[E4-worker-other-squadron] FAILED [ 55%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[E5-supervisor-other-squadron] FAILED [ 66%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[E6-principal-not-authorised] PASSED [ 77%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[X-all-invalid] PASSED [ 88%]
+domain/launch/test_repair_fr027.py::test_fr027_rows_cover_every_pair_of_factor_values PASSED [100%]
+
+=================================== FAILURES ===================================
+________________________ test_fr027_repair[V-all-valid] ________________________
+
+row = Row(levels=(1, 1, 1, 1, 1, 1), status=200), world = None
+as_principal = <function as_principal.<locals>._as at 0x7f6be1edf1a0>
+db_session = <sqlalchemy.ext.asyncio.session.AsyncSession object at 0x7f6be1e83530>
+mocker = <pytest_mock.plugin.MockerFixture object at 0x7f6be1e83140>
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("row", PAIRWISE_ROWS)
+    async def test_fr027_repair(row, world, as_principal, db_session, mocker):
+        principal, payload = build_request(row.levels)
+        as_principal(*principal)
+        spy = mocker.spy(launch_repo, "add_repair_to_launch")
+    
+        async with client() as ac:
+            response = await ac.post("/launches/repairs", json=payload)
+    
+        remarks = await stored_remarks(db_session)
+        if row.status == 200:
+            assert response.status_code == 200, response.text
+            assert spy.call_count == 1
+            # The record must name both people, or the two-person sign-off is lost.
+            for part in (REPAIR_TEXT, payload["worker_sn"], payload["supervisor_id"]):
+>               assert part in remarks
+E               AssertionError: assert 'W-A' in 'PLF, Repair: Replaced weak link S_id: S-A'
+
+domain/launch/test_repair_fr027.py:144: AssertionError
+_______________________ test_fr027_repair[E2-blank-text] _______________________
+
+row = Row(levels=(1, 0, 1, 1, 1, 1), status=422), world = None
+as_principal = <function as_principal.<locals>._as at 0x7f6be1e920c0>
+db_session = <sqlalchemy.ext.asyncio.session.AsyncSession object at 0x7f6be1e82a20>
+mocker = <pytest_mock.plugin.MockerFixture object at 0x7f6be154d8e0>
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("row", PAIRWISE_ROWS)
+    async def test_fr027_repair(row, world, as_principal, db_session, mocker):
+        principal, payload = build_request(row.levels)
+        as_principal(*principal)
+        spy = mocker.spy(launch_repo, "add_repair_to_launch")
+    
+        async with client() as ac:
+            response = await ac.post("/launches/repairs", json=payload)
+    
+        remarks = await stored_remarks(db_session)
+        if row.status == 200:
+            assert response.status_code == 200, response.text
+            assert spy.call_count == 1
+            # The record must name both people, or the two-person sign-off is lost.
+            for part in (REPAIR_TEXT, payload["worker_sn"], payload["supervisor_id"]):
+                assert part in remarks
+            return
+    
+        if row.status is None:
+            assert 400 <= response.status_code < 500, response.text
+        else:
+>           assert response.status_code == row.status, response.text
+E           AssertionError: {"launch_id":20,"launch_number":1,"squadron_id":"A VGS","winch_id":1,"drum":"left","timestamp":"2026-12-04T16:19:15.438376","operator_sn":"P-A","remarks":"PLF, Repair:     S_id: S-A"}
+E           assert 200 == 422
+E            +  where 200 = <Response [200 OK]>.status_code
+E            +  and   422 = Row(levels=(1, 0, 1, 1, 1, 1), status=422).status
+
+domain/launch/test_repair_fr027.py:150: AssertionError
+__________________ test_fr027_repair[E3-worker-is-supervisor] __________________
+
+row = Row(levels=(1, 1, 0, 1, 1, 1), status=422), world = None
+as_principal = <function as_principal.<locals>._as at 0x7f6be1575300>
+db_session = <sqlalchemy.ext.asyncio.session.AsyncSession object at 0x7f6be157e8a0>
+mocker = <pytest_mock.plugin.MockerFixture object at 0x7f6be157c350>
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("row", PAIRWISE_ROWS)
+    async def test_fr027_repair(row, world, as_principal, db_session, mocker):
+        principal, payload = build_request(row.levels)
+        as_principal(*principal)
+        spy = mocker.spy(launch_repo, "add_repair_to_launch")
+    
+        async with client() as ac:
+            response = await ac.post("/launches/repairs", json=payload)
+    
+        remarks = await stored_remarks(db_session)
+        if row.status == 200:
+            assert response.status_code == 200, response.text
+            assert spy.call_count == 1
+            # The record must name both people, or the two-person sign-off is lost.
+            for part in (REPAIR_TEXT, payload["worker_sn"], payload["supervisor_id"]):
+                assert part in remarks
+            return
+    
+        if row.status is None:
+            assert 400 <= response.status_code < 500, response.text
+        else:
+>           assert response.status_code == row.status, response.text
+E           AssertionError: {"launch_id":20,"launch_number":1,"squadron_id":"A VGS","winch_id":1,"drum":"left","timestamp":"2026-12-04T16:19:15.458738","operator_sn":"P-A","remarks":"PLF, Repair: Replaced weak link S_id: W-A"}
+E           assert 200 == 422
+E            +  where 200 = <Response [200 OK]>.status_code
+E            +  and   422 = Row(levels=(1, 1, 0, 1, 1, 1), status=422).status
+
+domain/launch/test_repair_fr027.py:150: AssertionError
+_________________ test_fr027_repair[E4-worker-other-squadron] __________________
+
+row = Row(levels=(1, 1, 1, 0, 1, 1), status=403), world = None
+as_principal = <function as_principal.<locals>._as at 0x7f6be1576520>
+db_session = <sqlalchemy.ext.asyncio.session.AsyncSession object at 0x7f6be157f320>
+mocker = <pytest_mock.plugin.MockerFixture object at 0x7f6be157f590>
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("row", PAIRWISE_ROWS)
+    async def test_fr027_repair(row, world, as_principal, db_session, mocker):
+        principal, payload = build_request(row.levels)
+        as_principal(*principal)
+        spy = mocker.spy(launch_repo, "add_repair_to_launch")
+    
+        async with client() as ac:
+            response = await ac.post("/launches/repairs", json=payload)
+    
+        remarks = await stored_remarks(db_session)
+        if row.status == 200:
+            assert response.status_code == 200, response.text
+            assert spy.call_count == 1
+            # The record must name both people, or the two-person sign-off is lost.
+            for part in (REPAIR_TEXT, payload["worker_sn"], payload["supervisor_id"]):
+                assert part in remarks
+            return
+    
+        if row.status is None:
+            assert 400 <= response.status_code < 500, response.text
+        else:
+>           assert response.status_code == row.status, response.text
+E           AssertionError: {"launch_id":20,"launch_number":1,"squadron_id":"A VGS","winch_id":1,"drum":"left","timestamp":"2026-12-04T16:19:15.480331","operator_sn":"P-A","remarks":"PLF, Repair: Replaced weak link S_id: S-A"}
+E           assert 200 == 403
+E            +  where 200 = <Response [200 OK]>.status_code
+E            +  and   403 = Row(levels=(1, 1, 1, 0, 1, 1), status=403).status
+
+domain/launch/test_repair_fr027.py:150: AssertionError
+_______________ test_fr027_repair[E5-supervisor-other-squadron] ________________
+
+row = Row(levels=(1, 1, 1, 1, 0, 1), status=403), world = None
+as_principal = <function as_principal.<locals>._as at 0x7f6be1577740>
+db_session = <sqlalchemy.ext.asyncio.session.AsyncSession object at 0x7f6be1585d60>
+mocker = <pytest_mock.plugin.MockerFixture object at 0x7f6be1586180>
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("row", PAIRWISE_ROWS)
+    async def test_fr027_repair(row, world, as_principal, db_session, mocker):
+        principal, payload = build_request(row.levels)
+        as_principal(*principal)
+        spy = mocker.spy(launch_repo, "add_repair_to_launch")
+    
+        async with client() as ac:
+            response = await ac.post("/launches/repairs", json=payload)
+    
+        remarks = await stored_remarks(db_session)
+        if row.status == 200:
+            assert response.status_code == 200, response.text
+            assert spy.call_count == 1
+            # The record must name both people, or the two-person sign-off is lost.
+            for part in (REPAIR_TEXT, payload["worker_sn"], payload["supervisor_id"]):
+                assert part in remarks
+            return
+    
+        if row.status is None:
+            assert 400 <= response.status_code < 500, response.text
+        else:
+>           assert response.status_code == row.status, response.text
+E           AssertionError: {"launch_id":20,"launch_number":1,"squadron_id":"A VGS","winch_id":1,"drum":"left","timestamp":"2026-12-04T16:19:15.504927","operator_sn":"P-A","remarks":"PLF, Repair: Replaced weak link S_id: S-B"}
+E           assert 200 == 403
+E            +  where 200 = <Response [200 OK]>.status_code
+E            +  and   403 = Row(levels=(1, 1, 1, 1, 0, 1), status=403).status
+
+domain/launch/test_repair_fr027.py:150: AssertionError
+=========================== short test summary info ============================
+FAILED domain/launch/test_repair_fr027.py::test_fr027_repair[V-all-valid] - A...
+FAILED domain/launch/test_repair_fr027.py::test_fr027_repair[E2-blank-text]
+FAILED domain/launch/test_repair_fr027.py::test_fr027_repair[E3-worker-is-supervisor]
+FAILED domain/launch/test_repair_fr027.py::test_fr027_repair[E4-worker-other-squadron]
+FAILED domain/launch/test_repair_fr027.py::test_fr027_repair[E5-supervisor-other-squadron]
+========================= 5 failed, 4 passed in 0.34s ==========================

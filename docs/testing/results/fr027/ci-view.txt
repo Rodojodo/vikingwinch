@@ -1,0 +1,29 @@
+# FR-027 pairwise rows as CI sees them: the 5 rows that need the API fix are xfail(strict=True).
+# Run 2026-12-04T16:19:15Z on 27f4351 + working tree.
+# Command: python -m pytest -v -rxX domain/launch/test_repair_fr027.py
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.3, pluggy-1.6.0 -- .venv/bin/python
+hypothesis profile 'default'
+rootdir: /home/rodojodo/Code/vikingwinch/backend
+configfile: pyproject.toml
+plugins: mock-3.15.1, cov-7.1.0, platformdirs-4.14.9, asyncio-1.4.0, hypothesis-6.170.27, anyio-4.13.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 9 items
+
+domain/launch/test_repair_fr027.py::test_fr027_repair[V-all-valid] XFAIL [ 11%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[E1-launch-missing] PASSED [ 22%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[E2-blank-text] XFAIL [ 33%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[E3-worker-is-supervisor] XFAIL [ 44%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[E4-worker-other-squadron] XFAIL [ 55%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[E5-supervisor-other-squadron] XFAIL [ 66%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[E6-principal-not-authorised] PASSED [ 77%]
+domain/launch/test_repair_fr027.py::test_fr027_repair[X-all-invalid] PASSED [ 88%]
+domain/launch/test_repair_fr027.py::test_fr027_rows_cover_every_pair_of_factor_values PASSED [100%]
+
+=========================== short test summary info ============================
+XFAIL domain/launch/test_repair_fr027.py::test_fr027_repair[V-all-valid] - F-01: POST /launches/repairs has no worker_sn field and no FR-027 checks (launch/schema.py:40-43, launch/router.py:192-213)
+XFAIL domain/launch/test_repair_fr027.py::test_fr027_repair[E2-blank-text] - F-01: POST /launches/repairs has no worker_sn field and no FR-027 checks (launch/schema.py:40-43, launch/router.py:192-213)
+XFAIL domain/launch/test_repair_fr027.py::test_fr027_repair[E3-worker-is-supervisor] - F-01: POST /launches/repairs has no worker_sn field and no FR-027 checks (launch/schema.py:40-43, launch/router.py:192-213)
+XFAIL domain/launch/test_repair_fr027.py::test_fr027_repair[E4-worker-other-squadron] - F-01: POST /launches/repairs has no worker_sn field and no FR-027 checks (launch/schema.py:40-43, launch/router.py:192-213)
+XFAIL domain/launch/test_repair_fr027.py::test_fr027_repair[E5-supervisor-other-squadron] - F-01: POST /launches/repairs has no worker_sn field and no FR-027 checks (launch/schema.py:40-43, launch/router.py:192-213)
+========================= 4 passed, 5 xfailed in 0.34s =========================

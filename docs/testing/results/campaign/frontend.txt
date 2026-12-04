@@ -1,0 +1,66 @@
+# Frontend, end of conventional-test work: 2026-12-04T16:37:49Z, 27f4351 + working tree
+# Command: npx tsc -b && npx oxlint -c .oxlintrc.json && npx vitest run --coverage
+npm notice run vikingwinch-frontend@0.0.0 npx
+npm notice run 'tsc' -b
+tsc exit: 0
+npm notice run vikingwinch-frontend@0.0.0 npx
+npm notice run 'oxlint' -c .oxlintrc.json
+src/pages/App.tsx:23:14: warning react(only-export-components): Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+
+ RUN  v4.1.11 vikingwinch-frontend
+      Coverage enabled with v8
+
+
+ Test Files  38 passed (38)
+      Tests  239 passed (239)
+   Start at  16:37:54
+   Duration  13.85s (transform 1.95s, setup 6.53s, import 34.96s, tests 46.84s, environment 41.78s)
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |    91.7 |    80.64 |   92.27 |   92.79 |                   
+ app/utils         |   96.31 |    71.69 |     100 |   97.22 |                   
+  exportLog.ts     |   96.31 |    71.69 |     100 |   97.22 | 130-134           
+ core/http         |   97.22 |    91.17 |   85.71 |   97.05 |                   
+  fetchClient.ts   |     100 |    91.17 |     100 |     100 | 1-2,38            
+  ...torsClient.ts |      75 |      100 |      50 |      75 | 12                
+ ...ops/components |    92.3 |    77.04 |     100 |   95.77 |                   
+  ...hDayPanel.tsx |   96.15 |     86.2 |     100 |     100 | 24,29-41          
+  SignOnPanel.tsx  |   89.79 |       70 |     100 |   93.18 | 40-42             
+  SkylogValues.tsx |     100 |       50 |     100 |     100 | 65                
+ ...-ops/providers |   82.14 |    68.18 |   85.71 |   81.48 |                   
+  ...sProvider.tsx |   82.14 |    68.18 |   85.71 |   81.48 | 34,49,63-66       
+ ...ops/components |   94.17 |    87.05 |   95.83 |   96.51 |                   
+  DrumControl.tsx  |   85.18 |       86 |     100 |   89.47 | 20-21             
+  LaunchPanel.tsx  |   97.29 |    87.87 |   94.11 |   98.46 | 45                
+ ...-ops/providers |   98.07 |    91.17 |     100 |     100 |                   
+  ...sProvider.tsx |   98.07 |    91.17 |     100 |     100 | 39-40,60          
+ ...irs/components |    92.3 |       88 |     100 |   94.52 |                   
+  RemarksPanel.tsx |   94.73 |    89.47 |     100 |     100 | 24,77             
+  RepairsPanel.tsx |   89.36 |    84.78 |     100 |    90.9 | 34-37             
+ ...ops/components |   87.23 |    71.42 |   94.11 |   88.63 |                   
+  ...mentPanel.tsx |   88.23 |    55.55 |     100 |   90.62 | 30-32             
+  TraineeWing.tsx  |       0 |      100 |       0 |       0 | 25-36             
+ .../winch-ops/api |     100 |    33.33 |     100 |     100 |                   
+  winchMapper.ts   |     100 |    33.33 |     100 |     100 | 6                 
+ ...ops/components |   92.97 |    89.75 |      96 |   93.22 |                   
+  ...tionPanel.tsx |   95.04 |     91.4 |     100 |   95.72 | 159-160,174-176   
+  ...ayControl.tsx |      80 |       75 |   66.66 |      80 | 23,35-36,60       
+  ...lectPanel.tsx |   93.18 |    88.46 |     100 |    92.5 | 22-24             
+ pages             |   81.71 |    70.21 |   81.33 |   82.71 |                   
+  App.tsx          |    86.2 |    76.08 |   81.25 |   87.03 | 123-133,169       
+  LoginPage.tsx    |   11.11 |        0 |       0 |   11.11 | 10-21             
+  WinchOpsPage.tsx |    91.3 |    83.33 |   94.73 |   90.47 | 62,165-167        
+  WinchTab.tsx     |   81.29 |    64.77 |   81.08 |   83.33 | ...41-342,356-357 
+ themes            |    98.3 |    66.66 |   92.85 |     100 |                   
+  styles.ts        |   98.27 |    66.66 |   92.85 |     100 | 447-458           
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 91.7% ( 1105/1205 )
+Branches     : 80.64% ( 700/868 )
+Functions    : 92.27% ( 239/259 )
+Lines        : 92.79% ( 1018/1097 )
+================================================================================

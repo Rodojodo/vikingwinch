@@ -1,0 +1,96 @@
+# Backend, end of conventional-test work: 2026-12-04T16:37:41Z, 27f4351 + working tree
+# Command: coverage run -m pytest -rxX && coverage report -m --fail-under=80 && ruff check . --exclude tests
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.3, pluggy-1.6.0
+rootdir: /home/rodojodo/Code/vikingwinch/backend
+configfile: pyproject.toml
+testpaths: domain, tests
+plugins: mock-3.15.1, cov-7.1.0, platformdirs-4.14.9, asyncio-1.4.0, hypothesis-6.170.27, anyio-4.13.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collected 154 items
+
+domain/auth/test_auth.py ......                                          [  3%]
+domain/day_log/test_repository.py ............                           [ 11%]
+domain/launch/test_authz_fr024.py .......................                [ 26%]
+domain/launch/test_repair_fr027.py x.xxxx...                             [ 32%]
+domain/launch/test_repository.py .....................                   [ 46%]
+domain/launch/test_router.py .....................                       [ 59%]
+domain/operator/test_identity.py ........                                [ 64%]
+domain/operator/test_repository.py ......                                [ 68%]
+domain/reset/test_service.py ...                                         [ 70%]
+domain/squadron/test_repository.py ..                                    [ 72%]
+domain/test_integrity_sr003.py ...x......x...............                [ 88%]
+domain/winch/test_repository.py ......                                   [ 92%]
+domain/winch/test_router.py ...........                                  [100%]
+
+=========================== short test summary info ============================
+XFAIL domain/launch/test_repair_fr027.py::test_fr027_repair[V-all-valid] - F-01: POST /launches/repairs has no worker_sn field and no FR-027 checks (launch/schema.py:40-43, launch/router.py:192-213)
+XFAIL domain/launch/test_repair_fr027.py::test_fr027_repair[E2-blank-text] - F-01: POST /launches/repairs has no worker_sn field and no FR-027 checks (launch/schema.py:40-43, launch/router.py:192-213)
+XFAIL domain/launch/test_repair_fr027.py::test_fr027_repair[E3-worker-is-supervisor] - F-01: POST /launches/repairs has no worker_sn field and no FR-027 checks (launch/schema.py:40-43, launch/router.py:192-213)
+XFAIL domain/launch/test_repair_fr027.py::test_fr027_repair[E4-worker-other-squadron] - F-01: POST /launches/repairs has no worker_sn field and no FR-027 checks (launch/schema.py:40-43, launch/router.py:192-213)
+XFAIL domain/launch/test_repair_fr027.py::test_fr027_repair[E5-supervisor-other-squadron] - F-01: POST /launches/repairs has no worker_sn field and no FR-027 checks (launch/schema.py:40-43, launch/router.py:192-213)
+XFAIL domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_models[day_log.trainee] - F-07: day_log.trainee holds an operator service number but has no foreign key
+XFAIL domain/test_integrity_sr003.py::test_sr003_reference_is_fk_in_migrations[day_log.trainee] - F-07: day_log.trainee holds an operator service number but has no foreign key
+======================== 147 passed, 7 xfailed in 5.20s ========================
+
+Name                                                              Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------------------------------------
+alembic/env.py                                                       53     13    75%   30, 50-52, 85-88, 97-106, 112, 118
+alembic/versions/4d2a7c9f6b10_make_day_log_id_auto_increment.py      10      1    90%   26
+alembic/versions/e9639d95ead0_initial_migration.py                   19      5    74%   80-84
+auth.py                                                             126     23    82%   41-47, 52, 81-90, 95, 106-107, 137-141, 150-151, 157-158, 164-165, 171-172, 186, 194, 239
+conftest.py                                                          84      0   100%
+core/__init__.py                                                      0      0   100%
+core/schemas.py                                                       3      0   100%
+database/__init__.py                                                  0      0   100%
+database/base.py                                                      3      0   100%
+database/session.py                                                  30     12    60%   25-27, 48-56
+domain/__init__.py                                                    0      0   100%
+domain/auth/test_auth.py                                             81      0   100%
+domain/day_log/__init__.py                                            0      0   100%
+domain/day_log/model.py                                              18      0   100%
+domain/day_log/repository.py                                         45      0   100%
+domain/day_log/router.py                                             34     10    71%   25, 44-46, 55-63
+domain/day_log/schema.py                                             21      0   100%
+domain/day_log/test_repository.py                                   123      0   100%
+domain/launch/__init__.py                                             0      0   100%
+domain/launch/model.py                                               19      0   100%
+domain/launch/repository.py                                          74      2    97%   102, 119
+domain/launch/router.py                                             116     11    91%   100, 160, 177, 184-189, 224-225
+domain/launch/schema.py                                              46      0   100%
+domain/launch/test_authz_fr024.py                                    84      0   100%
+domain/launch/test_repair_fr027.py                                   72      1    99%   145
+domain/launch/test_repository.py                                    298      0   100%
+domain/launch/test_router.py                                        322      0   100%
+domain/operator/__init__.py                                           0      0   100%
+domain/operator/identity.py                                         108     47    56%   26, 37-38, 44, 49, 54, 61-62, 69, 79, 87-159, 181, 202
+domain/operator/model.py                                             14      0   100%
+domain/operator/repository.py                                        21      0   100%
+domain/operator/router.py                                            30     13    57%   18, 25-26, 35-39, 48-52
+domain/operator/schema.py                                             7      0   100%
+domain/operator/test_identity.py                                     89      0   100%
+domain/operator/test_repository.py                                   44      0   100%
+domain/reset/__init__.py                                              0      0   100%
+domain/reset/router.py                                               12      4    67%   16-22
+domain/reset/service.py                                              23      0   100%
+domain/reset/test_service.py                                         36      0   100%
+domain/squadron/__init__.py                                           0      0   100%
+domain/squadron/model.py                                              6      0   100%
+domain/squadron/repository.py                                         8      0   100%
+domain/squadron/router.py                                            12      0   100%
+domain/squadron/schema.py                                             4      0   100%
+domain/squadron/test_repository.py                                   14      0   100%
+domain/test_integrity_sr003.py                                       73      0   100%
+domain/winch/__init__.py                                              0      0   100%
+domain/winch/model.py                                                10      0   100%
+domain/winch/repository.py                                           44      0   100%
+domain/winch/router.py                                               61     16    74%   27-31, 39-43, 55-56, 101-102, 111-112
+domain/winch/schema.py                                               29      0   100%
+domain/winch/test_repository.py                                      44      0   100%
+domain/winch/test_router.py                                         164      0   100%
+main.py                                                              35      4    89%   20, 39, 56-57
+scripts/sr003_fk_report.py                                          107      3    97%   38, 105, 209
+-----------------------------------------------------------------------------------------------
+TOTAL                                                              2676    165    94%
+coverage gate exit: 0
+All checks passed!
