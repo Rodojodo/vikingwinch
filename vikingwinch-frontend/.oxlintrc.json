@@ -26,8 +26,6 @@
             "patterns": [
               {
                 "group": [
-                  "**/features/auth/**",
-                  "**/features/auth",
                   "**/features/day-ops/**",
                   "**/features/day-ops",
                   "**/features/launch-ops/**",
@@ -49,13 +47,7 @@
                   "../../remarks-repairs/**",
                   "../../remarks-repairs",
                   "../../../remarks-repairs/**",
-                  "../../../remarks-repairs",
-                  "../auth/**",
-                  "../auth",
-                  "../../auth/**",
-                  "../../auth",
-                  "../../../auth/**",
-                  "../../../auth"
+                  "../../../remarks-repairs"
                 ],
                 "message": "Cross-feature imports are forbidden outside src/app/."
               }
