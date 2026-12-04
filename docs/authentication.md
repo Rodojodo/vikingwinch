@@ -1,6 +1,6 @@
 # Viking Winch Authentication and Authorization
 
-This document describes how authentication works across the Viking Winch frontend, FastAPI backend, and database. The current default provider is Clerk. Microsoft Entra ID through MSAL remains supported in the codebase as an alternative provider, but it is not the normal deployment path at present.
+This document describes how authentication works across the Viking Winch frontend, FastAPI backend, and database. Clerk is the sole identity provider. Microsoft accounts sign in through Clerk's Microsoft connection; the application has no separate Microsoft integration.
 
 ## 1. Security boundaries
 
@@ -12,17 +12,11 @@ The application has three distinct security boundaries:
 
 The frontend controls the user experience, but it is not trusted to make authorization decisions. The backend repeats the important checks for every protected operation before reading or mutating operational data.
 
-## 2. Clerk flow (current default)
+## 2. Clerk flow
 
 ### 2.1 Sign-in
 
-The frontend selects Clerk unless `VITE_AUTH_PROVIDER` is explicitly set to `msal`:
-
-```text
-VITE_AUTH_PROVIDER=clerk
-```
-
-`src/main.tsx` creates a `ClerkProvider` using the configured publishable key. `src/pages/App.tsx` then uses Clerk hooks to determine whether the user is loaded, signed in, or signed out.
+`src/main.tsx` creates a `ClerkProvider` using the configured publishable key. If the key is missing, it renders a configuration error instead of the app. `src/pages/App.tsx` then uses Clerk hooks to determine whether the user is loaded, signed in, or signed out.
 
 When the user is signed out, the app renders `LoginPage`. When signed in, the
 app requests `/operators/me` and opens the operational winch application only
@@ -41,7 +35,7 @@ The template name is configurable through `VITE_CLERK_JWT_TEMPLATE` and defaults
 VITE_CLERK_JWT_TEMPLATE=vikingwinch_api
 ```
 
-When `ClerkApp` mounts, it registers a token provider with `setApiTokenProvider`. That provider calls:
+When `App` mounts, it registers a token provider with `setApiTokenProvider`. That provider calls:
 
 ```ts
 getToken({template: CLERK_JWT_TEMPLATE})
@@ -71,53 +65,57 @@ All frontend API calls go through `src/core/http/fetchClient.ts`. Before making 
 Authorization: Bearer <access-token>
 ```
 
-The token provider is cleared when the relevant auth component unmounts. This prevents a stale provider from being used after switching authentication modes or leaving the authenticated app.
+The token provider is cleared when the relevant auth component unmounts. This prevents a stale provider from being used after leaving the authenticated app.
 
-## 3. MSAL flow (alternative provider)
+## 3. Microsoft accounts and invitations
 
-When `VITE_AUTH_PROVIDER=msal`, `App.tsx` uses the MSAL account and acquires an API access token silently:
+### 3.1 Signing in with Microsoft
 
-```text
-VITE_API_SCOPE=api://your-api-app-id/.default
-```
+Microsoft sign-in is a Clerk connection, not a separate integration. Enable it in the Clerk dashboard under **SSO connections** → **Microsoft**. To limit sign-in to the organisation, give the connection custom Microsoft app credentials and restrict sign-in to the organisation's email domain.
 
-The scope must belong to the same API app registration represented by the backend's:
+No code change is needed: the `<SignInButton mode="modal">` on `LoginPage` shows the Microsoft option once the connection is enabled.
 
-```text
-MSAL_AUDIENCE=api://your-api-app-id
-```
+### 3.2 Invite-only sign-up
 
-The frontend deliberately fails with a configuration error if no API scope is configured. It must not silently request a token for a different audience.
+Clerk's sign-up mode is **Restricted**, so accounts can only be created from an invitation. `LoginPage` therefore offers sign-in only; an invited user completes registration from the invitation link.
 
-The backend validates the API token, extracts the immutable Entra `oid` and
-`tid`, and uses an app-only Microsoft Graph credential to resolve the user's
-`employeeId`, `department`, and display name. The backend creates or updates
-the local operator projection on first sign-in. The frontend does not make
-authorization decisions from a client-side Graph response.
+Each invitation must carry this `public_metadata`, which Clerk copies onto the new user:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `operator_sn` | Yes | The operator's service number; becomes `operators.service_no`. The legacy key `service_no` is accepted as a fallback. |
+| `squadron_id` | Yes | Must match an existing `squadrons.id`. |
+
+The Clerk user must also have a non-empty first and last name; together they become `operators.name`.
+
+### 3.3 What happens at sign-in
+
+- On the first authenticated API request, the backend fetches the Clerk user, validates the metadata, and creates the local operator row with the Clerk user ID in `auth_subject`.
+- On later sign-ins, it refreshes the operator's name and squadron from Clerk.
+- If the metadata names a squadron that does not exist, the request is rejected with `403`.
+- If the metadata's `operator_sn` is already linked to a different Clerk user, or changes for an already-linked user, the request is rejected with `403`. Relinking is an administrator action in the database.
 
 ## 4. Backend token validation
 
 The backend implementation is in `backend/auth.py`. Protected routers depend on `get_current_principal`, which performs the following sequence:
 
 1. Require an HTTP Bearer token.
-2. Read the token issuer without trusting the token yet.
-3. Compare that issuer against the configured Clerk and MSAL issuers.
-4. Select the matching provider configuration.
-5. Download or reuse the provider's JWKS client.
-6. Verify the JWT signature using an allowed asymmetric algorithm.
-7. Verify the configured issuer and audience.
-8. Require `exp`, `iat`, and `sub` claims.
-9. Convert the verified claims into a `Principal`.
+2. Load the Clerk issuer, audience, and JWKS URL (`503` if any is missing).
+3. Download or reuse Clerk's JWKS client.
+4. Verify the JWT signature using an allowed asymmetric algorithm.
+5. Verify the configured issuer and audience.
+6. Require `exp`, `iat`, and a non-empty `sub` claim.
+7. Resolve `sub` to a local operator and convert the result into a `Principal`.
 
-The backend does not treat an unverified issuer or any frontend state as authorization. The unverified issuer is only used to select which configured key set and validation settings should be applied. Signature, issuer, audience, and time-based claims are checked afterward.
+The backend reads no claim from the token before its signature, issuer, audience, and time-based claims have been verified.
 
 ### 4.1 Failure responses
 
 Authentication failures use standard HTTP semantics:
 
-- `401 Unauthorized`: missing, malformed, expired, unknown-issuer, invalid-signature, invalid-issuer, or invalid-audience token.
+- `401 Unauthorized`: missing, malformed, expired, wrong-issuer, invalid-signature, invalid-issuer, or invalid-audience token.
 - `403 Forbidden`: a valid token exists, but it is not mapped to the required squadron or operator.
-- `503 Service Unavailable`: the server is missing provider configuration or cannot retrieve signing keys.
+- `503 Service Unavailable`: the server is missing Clerk configuration or cannot retrieve signing keys.
 
 The backend logs rejection reasons without logging token contents.
 
@@ -127,27 +125,15 @@ After validation, the backend represents the caller with the immutable `Principa
 
 ```python
 Principal(
-    provider="clerk",
-    mode="individual_operator",
-    subject="provider-subject",
+    subject="user_2abc...",  # Clerk user ID
     squadron_id="123 VGS",
     operator_sn="SGT-2005",
 )
 ```
 
-The application uses one authorization mode. Provider identity resolution
-produces one local operator:
+Every principal is one individual operator: `operator_sn` and `squadron_id` come from the local operator row resolved from the Clerk `sub`. Authorization checks compare the requested squadron, winch, and operator against these values.
 
-```text
-provider=clerk or msal
-mode=individual_operator
-operator_sn=<local operator service number>
-squadron_id=<local operator squadron>
-```
-
-The `test` provider is only used by the test dependency override and bypasses
-authorization checks after authentication dependencies have been wired into the
-routers.
+`Principal` also has a `bypass_authorization` flag, `False` by default. Only the test dependency override in `backend/conftest.py` sets it; a principal built from a real token never does.
 
 ## 6. Route protection
 
@@ -215,9 +201,7 @@ local squadron.
 
 ### Backend
 
-The backend needs a complete configuration for at least one provider. A partially configured provider is rejected at startup/request time rather than silently ignored.
-
-For Clerk:
+The backend requires all four Clerk settings. If one is missing, protected requests fail with `503` rather than silently skipping validation:
 
 ```text
 CLERK_ISSUER=...
@@ -226,48 +210,25 @@ CLERK_JWKS_URL=...
 CLERK_SECRET_KEY=...
 ```
 
-For optional MSAL:
-
-```text
-MSAL_ISSUER=...
-MSAL_AUDIENCE=...
-MSAL_JWKS_URL=...
-MSAL_GRAPH_TENANT_ID=...
-MSAL_GRAPH_CLIENT_ID=...
-MSAL_GRAPH_CLIENT_SECRET=...
-```
-
 `CORS_ALLOWED_ORIGINS` is a comma-separated allowlist. If set, it replaces the local default list. Production deployments should set it explicitly to the deployed frontend origin.
 
 ### Frontend
 
-The Clerk frontend needs:
+The frontend needs:
 
 ```text
-VITE_AUTH_PROVIDER=clerk
 VITE_CLERK_JWT_TEMPLATE=vikingwinch_api
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=...
 VITE_API_URL=...
 ```
 
-Each Clerk user must have an individual account. An administrator must set
-`public_metadata.operator_sn` and `public_metadata.squadron_id` in Clerk;
+Each Clerk user must have an individual account. Each invitation must set
+`public_metadata.operator_sn` and `public_metadata.squadron_id` (see §3.2);
 the first authenticated API request then creates the local operator row with
-`auth_provider='clerk'` and the Clerk user ID in `auth_subject`. Existing
+the Clerk user ID in `auth_subject`. Existing
 operators are refreshed from the Clerk profile on sign-in. Shared squadron
 credentials are not supported after cutover, and the frontend no longer asks
 the user to select an operator.
-
-The optional MSAL frontend needs:
-
-```text
-VITE_AUTH_PROVIDER=msal
-VITE_AZURE_CLIENT_ID=...
-VITE_AZURE_TENANT_ID=...
-VITE_API_SCOPE=api://<api-app-id>/.default
-```
-
-The API scope and backend audience must refer to the same API registration.
 
 ## 9. CORS versus authentication
 
@@ -284,10 +245,10 @@ The deployed frontend origin should be supplied through `CORS_ALLOWED_ORIGINS`; 
 
 ## 10. End-to-end request sequence
 
-For the default Clerk path, a protected request follows this sequence:
+A protected request follows this sequence:
 
 ```text
-User creates or signs in with an individual Clerk account
+Invited user signs in to Clerk (email or Microsoft)
         |
         v
 Clerk session is available in the React app
@@ -302,7 +263,7 @@ apiFetch adds Authorization: Bearer <JWT>
 FastAPI HTTPBearer extracts the token
         |
         v
-backend selects Clerk config from the token issuer
+backend loads the Clerk issuer, audience and JWKS configuration
         |
         v
 JWT signature, issuer, audience, exp, iat, and sub are verified
@@ -318,20 +279,20 @@ repository reads or writes the database
 ```
 
 At no point does the backend trust browser-selected operator, squadron, or
-Graph profile data as proof of authorization. Provider identity is resolved
+client-side profile data as proof of authorization. Provider identity is resolved
 server-side to the local operator and squadron records.
 
 ## 11. Operational checklist
 
 Before deploying the authenticated stack:
 
-1. Configure the backend issuer, audience, and JWKS URL for the selected provider.
-2. Configure the frontend API URL and provider credentials.
+1. Configure the backend Clerk issuer, audience, JWKS URL, and secret key.
+2. Configure the frontend API URL and the Clerk publishable key.
 3. Ensure the Clerk JWT template's audience matches `CLERK_AUDIENCE`.
-4. Set each Clerk user's administrator-managed `public_metadata.operator_sn`
-   and `public_metadata.squadron_id`.
-5. For MSAL, configure Graph app-only credentials and grant least-privilege
-   directory-read permission.
+4. Invite each operator with `public_metadata.operator_sn` and
+   `public_metadata.squadron_id` set on the invitation.
+5. Enable the Microsoft connection in Clerk and set sign-up to Restricted
+   (invite-only).
 6. Set `CORS_ALLOWED_ORIGINS` to the exact deployed frontend origin.
 7. Confirm the frontend sends an `Authorization` header to a protected endpoint.
 8. Confirm requests without a token receive `401`.

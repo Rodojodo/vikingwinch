@@ -18,7 +18,6 @@ flowchart TD
    subgraph features["features/{name}/ (Vertical Feature Slices)"]
       direction TB
       subgraph feat_row1["Feature Slices"]
-         feat_auth["features/auth/"]
          feat_day["features/day-ops/"]
          feat_launch["features/launch-ops/"]
       end
@@ -40,7 +39,6 @@ flowchart TD
    feat_launch x-.-x|" FORBIDDEN (Oxlint) "| feat_remarks
    feat_trainee x-.-x|" FORBIDDEN (Oxlint) "| feat_launch
    feat_winch x-.-x|" FORBIDDEN (Oxlint) "| feat_day
-   feat_auth x-.-x|" FORBIDDEN (Oxlint) "| feat_winch
 ```
 
 ## Feature Slice Independence and Oxlint Enforcement
@@ -51,7 +49,6 @@ imports are strictly forbidden by architectural rules and static linting.
 ```mermaid
 flowchart LR
    subgraph slices["features/{name}/ (Isolated Feature Slices)"]
-      auth["features/auth/"]
       day_ops["features/day-ops/"]
       launch_ops["features/launch-ops/"]
       remarks_repairs["features/remarks-repairs/"]
@@ -63,7 +60,6 @@ flowchart LR
     launch_ops x-.-x|" FORBIDDEN "| remarks_repairs
     trainee_ops x-.-x|" FORBIDDEN "| launch_ops
     winch_ops x-.-x|" FORBIDDEN "| day_ops
-    auth x-.-x|" FORBIDDEN "| winch_ops
 ```
 
 ### Linter Configuration (`.oxlintrc.json`)
@@ -83,8 +79,6 @@ Cross-feature boundary enforcement is automated via Oxlint's
             "patterns": [
               {
                 "group": [
-                  "**/features/auth/**",
-                  "**/features/auth",
                   "**/features/day-ops/**",
                   "**/features/day-ops",
                   "**/features/launch-ops/**",
@@ -106,13 +100,7 @@ Cross-feature boundary enforcement is automated via Oxlint's
                   "../../remarks-repairs/**",
                   "../../remarks-repairs",
                   "../../../remarks-repairs/**",
-                  "../../../remarks-repairs",
-                  "../auth/**",
-                  "../auth",
-                  "../../auth/**",
-                  "../../auth",
-                  "../../../auth/**",
-                  "../../../auth"
+                  "../../../remarks-repairs"
                 ],
                 "message": "Cross-feature imports are forbidden outside src/app/."
               }
@@ -208,7 +196,6 @@ flowchart TD
 
 | Slice | Primary Path | State / Reducer | Key Responsibilities |
 |---|---|---|---|
-| `auth` | `src/features/auth/` | N/A (MSAL Context) | Microsoft Entra authentication, Graph API client, token acquisition |
 | `day-ops` | `src/features/day-ops/` | `dayReducer.ts` | Daily logs, DI record, operator sign-on, day finish, `SignOnPanel`, `FinishDayPanel`, `SkylogValues` |
 | `launch-ops` | `src/features/launch-ops/` | `launchReducer.ts` | Left/right drum launch execution, launch history, derived winch stats, `LaunchPanel`, `DrumControl` |
 | `remarks-repairs` | `src/features/remarks-repairs/` | N/A (API client + UI) | Remark and repair entry panels (`RemarksRepairsPanel`), backend submission |
