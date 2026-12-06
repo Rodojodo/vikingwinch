@@ -1,12 +1,8 @@
 # Test strategy: scope, levels and approach
 
+This document selects the requirements tested in campaign #142 and sets the level, technique and limitations for each. They come from the 100-requirement catalogue in [system-requirements.md](../requirements/system-requirements.md) (65 functional; 16 safety, security and data-integrity; 19 measurable quality), read alongside the [assumptions register](../requirements/assumptions-and-open-questions.md).
 
-%%<One or two sentences: what this document is, and which full catalogue it
-draws from. Link to ../requirements/system-requirements.md and the assumptions register.>
-
-One or two sentences: how many requirements you chose and the principle you
-used to choose them (e.g. implemented, and each a different kind).>
-%%
+I chose 8 requirements, aiming for as much range as possible: each is a different type, and together they span the unit, integration, system, acceptance and review levels.
 
 ## 1. Selected requirements by type
 
@@ -16,89 +12,66 @@ used to choose them (e.g. implemented, and each a different kind).>
 | Safety | FR-027 | Repair worker and supervisor must be authorised and distinct | Integration| Pass: Identical worker and supervisor -> repo never called. | Testing safety critical action can't happen|
 | Correctness| FR-035 | Exported cable-check identity is operator with cable check log in db| Unit | Pass: cable_check log identity == output excel cable_check identity| Testing exact values match, including testing .xls cell values |
 | Data integrity| SR-003| All day_log and launch records references must not be orphans | Integration | Pass: All references link to real records.| Testing database values|
-| Liveness | SR-016 | After db back online, API responsive within 30 seconds without restarting | System | Pass: after crash, API health check success response <= 30 seconds after db with no manual intervention. | Testing recoverability of cloud service in measureable time |
+| Liveness | SR-016 | After db back online, API responsive within 30 seconds without restarting | System | Pass: after crash, API health check success response <= 30 seconds after db with no manual intervention. | Testing recoverability of cloud service in measurable time |
 | Timing| QR-016 | Local interactions should complete within 0.1 seconds, external actions should complete within 1 second at p95. | System | Pass: Timed local interactions taken <= 0.1 seconds, with actions calling the API taking < 1 second.  | Statistical testing on user interaction through complete stack|
-| Usability| QR-014 | Core workflow shall be usable on mobile vertical portrait form factors. | User Acceptance | Pass: Real user able to sign winch daily checks and log 5 launches without asking for help. | Physical person testing the app and sharing thoughts|
+| Usability| QR-014 | Core workflow shall be usable on mobile vertical portrait form factors. | User Acceptance | Pass: Real user signs the DI and cable check for a winch, logs 5 launches across both drums and adds a trainee, without asking for help, in ≤ 60 s. | Physical person testing the app and sharing thoughts|
 | Maintainability | QR-017 | Architecture docs shall accurately describe current domains, feature boundaries, transactions, etc| Review | Pass: Current documentation matches current implementation exactly. | Needs person to judge and use reasoning to compare models |
-
 
 ## 2. Type × level matrix
 
-<!--
-Guidance (1.1 + 1.2):
-- Rows = requirement types from section 1; columns = levels.
-- Put each requirement ID in the cell for its PRIMARY level.
-- An auditor should see the spread at a glance. Empty columns are a
-  signal to fix or to explain.
--->
-
-| Type | Unit | Integration | System | Review  | User Acceptance |
-|---|---|---|---|---|---|
-| Security | | FR-024| | | |
-| Safety| | FR-027| | | |
-| Correctness | FR-035 | | | | |
-| Data integrity | | SR-003 | | | |
-| Liveness | | | SR-016| | |
-| Timing | | | QR-016| | |
-| Usability | | | | | QR-014|
-| Maintainability | | | | QR-017| |
+| Type            | Unit   | Integration | System | Review | User Acceptance |
+| --------------- | ------ | ----------- | ------ | ------ | --------------- |
+| Security        |        | FR-024      |        |        |                 |
+| Safety          |        | FR-027      |        |        |                 |
+| Correctness     | FR-035 |             |        |        |                 |
+| Data integrity  |        | SR-003      |        |        |                 |
+| Liveness        |        |             | SR-016 |        |                 |
+| Timing          |        |             | QR-016 |        |                 |
+| Usability       |        |             |        |        | QR-014          |
+| Maintainability |        |             |        | QR-017 |                 |
 
 ## 3. Sub-systems and interfaces
 
-<!--
-Guidance (1.2):
-- The tutorial sheet says: where a system has clear sub-systems, discuss
-  requirements for those sub-systems and how they integrate.
-- Briefly describe the layers or components a request passes through, using
-  your real directory or module names. Point to existing architecture
-  docs/diagrams rather than redrawing them.
-- Then list the interfaces (seams) that integration tests would target.
-  For each, note what could go wrong at that seam.
--->
+A request passes through these parts, in order:
 
-<Short description of the main components, in the order a request flows through them.>
+1. **Frontend feature** (`vikingwinch-frontend/src/features/*/`), e.g. `launch-ops/api/launchClient.ts`.
+2. **`apiFetch`** (`src/core/http/fetchClient.ts:32`), which attaches the Clerk token.
+3. **FastAPI router** (`backend/domain/*/router.py`), which owns the transaction: it commits, or rolls back on any exception ([ADR 0001](../adr/0001-transaction-ownership.md)).
+4. **Authorisation** (`backend/auth.py`): `get_current_principal` turns the token into a principal, and `authorize_winch`, `authorize_operator` and `authorize_squadron` check it against the request.
+5. **Repository** (`backend/domain/*/repository.py`), which adds, deletes and flushes but never commits.
+6. **Async SQLAlchemy session** (`backend/database/session.py`) to **MySQL**.
 
-| Interface | Between | What could go wrong here |
-|---|---|---|
-| <I1> | <component A> and <component B> | <failure mode at this seam> |
+The export takes a separate path: `exportLog.ts` fetches the day's records through the same API clients, then fills the `winch_log.xltx` template with ExcelJS: 15 launch rows on the first sheet and 20 on each overflow sheet.
+
+Existing diagrams: [backend domains](../diagrams/backend-domain-diagram.md), [orchestrated write sequence](../diagrams/backend-orchestrated-write-sequence.md), [frontend features](../diagrams/frontend-feature-diagram.md), plus [authentication.md](../authentication.md) and [frontend-state-flow.md](../frontend-state-flow.md).
+
+| Interface | Between | What could go wrong here | Tested by |
+|---|---|---|---|
+| I1 | Router and `auth.py` | The router relies on the `authorize_*` call raising a 403. A call can return without checking the squadron: the `provider == "test"` early returns (`auth.py:217, 234, 244`, F-03), and the squadron check only for `mode == "individual_operator"` (`auth.py:219`, F-04). | FR-024, FR-027 |
+| I2 | Router and repository | Half a change is saved: the repository flushes several writes (e.g. a correction set), and a later step fails without the router rolling back. | FR-024 (rows unchanged after a 403) |
+| I3 | `exportLog.ts` and the `.xltx` template | A value lands in the wrong cell, or on the wrong overflow sheet, and a mocked workbook that creates any cell on demand doesn't notice. | FR-035 (`exportLog.template.test.ts`) |
 
 ## 4. Decomposition chains
 
-<!--
-Guidance (1.2, what lifts this from a 3 to a 4):
-- Pick 2–3 SYSTEM-level requirements of different types.
-- For each, show the integration-level requirement(s) and unit-level
-  requirement(s) that together realise it (parent → child).
-- Cite real files/functions (and line numbers if useful) so an auditor can
-  check them in the repo.
-- Where your own reading of the code or coverage shows something notable
-  (e.g. a branch no test reaches), note it. That is your analysis, and it
-  feeds later sections and LO3/LO4.
-- Your LO1 study guide, section 5, has the decomposition rule and an example.
--->
-
-### Chain A: 
-%% <ID, <short name (<type) %%
+### Chain A: FR-024, no cross-squadron launch writes (security)
 
 | Level | Requirement (what must hold at this level) | Where in the code |
 |---|---|---|
-| System | <user-facing behaviour> | <file / component> |
-| Integration | <behaviour across an interface from section 3> | <file:lines> |
-| Unit | <behaviour of a single function/class> | <file::function> |
+| System | A principal can't create, correct or delete launches on another squadron's winch: the API returns 403 and existing records are unchanged | `POST /launches`, `POST /launches/corrections`, `DELETE /launches/{id}` (`backend/domain/launch/router.py:25, 69, 147`) |
+| Integration | Each of the three routes calls `authorize_winch` with the principal from `get_current_principal` before any repository call (interface I1) | `launch/router.py:33, 77, 157`; tested by `domain/launch/test_authz_fr024.py` (23 rules) |
+| Unit | `authorize_winch` raises 403 unless the operator exists and the operator's, winch's and principal's squadrons all match; `get_current_principal` builds the principal only from a valid token | `auth.py:209–223` (the check at `:221`); `auth.py:114`, tested by `domain/auth/test_auth.py` |
 
-<Optional: one or two sentences on anything you noticed while tracing this chain.>
+Tracing this chain showed that no router test had ever run the unit-level check, because the test principal's provider is `"test"` and every `authorize_*` returns early for it (F-03). The check at `auth.py:221` has four parts but counts as covered by line coverage after one test.
 
-### Chain B:
-%%<ID, <short name (<type)%%
+### Chain B: SR-016, recovery after a database outage (liveness)
 
 | Level | Requirement | Where in the code |
 |---|---|---|
-| System | | |
-| Integration | | |
-| Unit | | |
+| System | After the database comes back, the first successful request arrives within 30 s, with no restart of the API | `GET /health` (`backend/main.py:54–57`); driven by `backend/scripts/sr016_recovery.py` |
+| Integration | During the outage, database errors reach the API's handler and become the SR-008 response (503 with `Retry-After: 5`), not a crash or a success-shaped reply | `db_unavailable_handler` (`main.py:19–24`), registered for `OperationalError` and `InterfaceError` (`main.py:51–52`) |
+| Unit | The engine replaces dead pooled connections rather than reusing them | `create_async_engine(..., pool_pre_ping=True, pool_recycle=240)` (`backend/database/session.py:34–39`) |
 
-### Chain C (optional): 
-%%<ID, <short name (<type)%%
+The unit level sets no `connect_timeout`, so while MySQL is down each request waits for asyncmy's 10 s default before its 503 (F-15). Only the system level is tested, and only on Railway: the Azure token path for production (`session.py:24–27`) never runs.
 
 ## 5. Test approach per requirement
 
@@ -109,10 +82,9 @@ Guidance (1.2, what lifts this from a 3 to a 4):
 | FR-035 | Equivalence partitioning                                            | Two partitions of input day logs: either the cable-check operator is the same as the exported .xls cable check operator, or not.                                                                                                                                                                                               | Boundary value analysis: there are no real boundaries in this requirement, so no boundaries to test.                                                                                                                            | Scaffolding: exportLog calls API functions to fetch winch data; these are stubbed so tests get controlled values that don't interfere. Observability: read the cell values of the generated spreadsheet. |
 | SR-003 | Schema inspection                                                   | Every cross-table reference is a foreign key (models and Alembic migration), so the database itself rejects orphan records. Inspecting the schema proves the constraint exists for all references.                                                                                                                             | Query-based invariant checks: redundant where the database already enforces the constraint.                                                                                                                                     | Observability: the SQLAlchemy models, the Alembic migrations and the live MySQL schema.                                                                                                                  |
 | SR-016 | Fault injection / recovery testing  + timing, repeated over 20 runs | Render the database unavailable on the test Railway test environment, then restore it. Start timing when the database comes back online; stop at the first successful health check, polling every 0.5 s. 20 runs (rule of three) gives 95% confidence of failure rate being below 15%.                                         | Chaos engineering: the requirement concerns a single controlled fault, not continuous, randomised failures. Restarting the API manually: wouldn't test the API's ability to reconnect to the database after a temporary outage. | Observability: a defined, timestamped "database online" event; timestamped health-check responses.                                                                                                       |
-| QR-017 | Inspection / review against a checklist                             | A manual check that the docs and diagrams (transactions, architecture, flows, infrastructure) match the current implementation.]                                                                                                                                                                                               | Automated dependency analysis: only checks imports; it can't verify transaction behaviour, architecture, flows or infrastructure diagrams, which need a person to compare.                                                      | Observability: access to the code, docs and diagrams, plus a checklist and findings log to record mismatches.                                                                                            |
-| QR-014 | Usability testing                                                   | Real user attempts the core workflow on Android only: 2 phone sizes × 2 browsers, in portrait.]                                                                                                                                                                                                                                | Heuristic evaluation: no usability expert is available on a solo project. Automated end-to-end tests: passing proves the buttons work, not that the UI is usable.                                                               | Scaffolding: a full-stack test environment reachable from multiple phones and browsers. Observability: a way to record task success and user comments.                                                   |
+| QR-017 | Inspection / review against a checklist                             | A manual check that the docs and diagrams (transactions, architecture, flows, infrastructure) match the current implementation.                                                                                                                                                                                               | Automated dependency analysis: only checks imports; it can't verify transaction behaviour, architecture, flows or infrastructure diagrams, which need a person to compare.                                                      | Observability: access to the code, docs and diagrams, plus a checklist and findings log to record mismatches.                                                                                            |
+| QR-014 | Usability testing                                                   | A real driver attempts a fixed task on Android in portrait, unaided: sign the DI and cable check for winch 101, log 5 launches (2 on one drum, 3 on the other), add a trainee. Questions asked and time taken are recorded. Login is excluded: Clerk handles it, outside the system.                                                                                                                                                                                                                                | Heuristic evaluation: no usability expert is available on a solo project. Automated end-to-end tests: passing proves the buttons work, not that the UI is usable.                                                               | Scaffolding: the beta deployment, logged in on a squadron-wide account. Observability: a stopwatch, and a record of questions asked and the user's comments.                                                   |
 | QR-016 | Statistical testing + random testing                                | Actions are sampled at random, weighted by an operational profile estimated from two years' winch-driving experience (~90% launch actions, the rest mainly DI signing). Each is timed from the button click being registered to the visual response. Reported as p95 per action type (launch, DI sign), about 20 timings each. | Single timed test: one run can pass by luck; stable, predictable timings need repeated statistical measurement. Load/stress testing: expected concurrency is very low (about one request a minute, 9–5 at weekends).            | Observability: timestamps for each click and its visual response, which aren't captured today (→ LO2 instrumentation).                                                                                   |
-
 
 ### Techniques deliberately not used
 
@@ -129,66 +101,30 @@ Guidance (1.2, what lifts this from a 3 to a 4):
 
 ## 6. Appropriateness and limitations
 
-<!--
-Guidance (1.4, "assess the appropriateness"):
-- The grading scheme: "you do not need to have a perfect choice of test type,
-  understanding the limitations of your approach is as important as having a
-  perfect match."
-- For each approach in section 5, give a SPECIFIC limitation (not "tests can't
-  prove correctness" on every row). Typical sources: wrong or missing partitions,
-  weak oracle, test environment differs from production, no realistic data
-  or workload, small samples, faults testing can't reveal (optimistic
-  inaccuracy, from Y&P ch 2–3), manual/subjective judgement.
-- Say what the CONSEQUENCE is (what could still be wrong if all tests pass)
-  and a MITIGATION (a second technique, a review, a better environment,
-  or "accepted risk" with reason).
-- Your assumptions register's "If false" column is a good source here.
--->
+| ID     | Limitation of the chosen approach                                                                                                                                                                                                                                                                                       | Consequence (what could still be wrong if tests pass)                                                                                                                       |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-024 | The principal is injected through a FastAPI dependency override, so the decision table does not test how a principal is built from a real token. Leaving a condition out of the table, such as the individual-operator check at `auth.py:236`, drops every dependant rule.                                             | A token that maps to the wrong squadron or operator could still be authorised, and any rule built on a missing condition is never tested.                                   |
+| FR-027 | Pairwise only guarantees that every pair of the six conditions appears together. It doesn't cover three-way or higher combinations, and in the all-invalid test the first failing check hides the others.                                                                                                               | A fault only appearing when three conditions hold at once could be missed by a passing pairwise set.                                                                        |
+| FR-035 | The two partitions are not defined by the real input day logs. Inputs such as no cable-check record, or more than one in a day, are not partitions.                                                                                                                                                                     | An export could show a blank cable-check name, or incorrect name entirely on a day if multiple cable checks are logged, but both partitions would still pass.               |
+| SR-003 | Inspecting the models and migrations does not say anything about the live MySQL schema. And the test suite runs on SQLite, which doesn't enforce foreign keys.                                                                                                                                                           | A live database that has drifted from the Alembic head, or a test that inserts an orphan, would go unnoticed, so orphan or cross-squadron records could exist.                           |
+| SR-016 | 20 runs with no failures only shows that recovery fails less than 15% of the time (at 95% confidence).                                                                                                                                                                                                                  | If recovery failed 1 outage in 30, a 20-run test would still pass roughly half the time.                                                                                    |
+| QR-017 | I am reviewing, but I also wrote the code. The docs could be correct when you review it but get outdated the next day. Some docs describe an ideal or target architecture that doesn't match the real code, so the checklist will have to account for this.                                                            | There could be mismatches I don't notice, or ones I introduce after the review, and target designs could be mistaken for current behaviour.                          |
+| QR-014 | QR-014 names iPhones and Android phones, but the plan tests Android only, and every iOS browser uses Safari, which lays pages out differently. The task covers only part of the nine step path in `traceability.md` (no login, remarks, repairs, finish day or export). | iOS-only layout faults including inaccessible buttons due to impossible scrolling or sizing issues. Usability faults in the untested steps. |
+| QR-016 | QR-016's fit criterion includes representative mobile devices and network conditions, but timings measured off-airfield (e.g. on home Wi-Fi) against an ideal test environment will be faster than real use.                                                                                                             | Launch and DI timings could pass at home but still be outside required limits on a weaker mobile connection at the airfield.                                                |
 
-| ID     | Limitation of the chosen approach                                                                                                                                                                                                                                           | Consequence (what could still be wrong if tests pass)                                                                                                         |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR-024 | The principal is injected through a FastAPI dependency override, so the decision table does not test how a principal is built from a real token. Leaving a conditions out of the table, such as the individual-operator check at `auth.py:236`, drops every dependant rule. | A token that maps to the wrong squadron or operator could still be authorised, and any rule built on a missing condition is never tested.                     |
-| FR-027 | Pairwise only guarantees that every pair of the six conditions appears together. It doesn't cover three-way or higher combinations, and in the all-invalid test the first failing check hides the others.                                                                  | A fault only appearing when three conditions hold at once could be missed by a passing pairwise set.                                                          |
-| FR-035 | The two partitions are not defined by the real input day logs. Inputs such as no cable-check record, or more than one in a day, are not partitions.                                                                                                                         | An export could show a blank cable-check name, or incorrect name entirely on a day if multiple cable checks are logged, but both partitions would still pass. |
-| SR-003 | Inspecting the models and migrations does not say anything about the live MySQL schema. And the test suite runs on SQLite, which doesn't enforce foreign key.                                                                                                               | Cross-squadron records can exist if a live database that has drifted from the Alembic head, or a test that inserts an orphan, would go unnoticed.             |
-| SR-016 | 20 runs with no failures only shows that recovery fails less than 15% of the time (at 95% confidence).                                                                                                                                                                      | If recovery failed 1 outage in 30, a 20-run test would still pass roughly half the time.                                                                      |
-| QR-017 | I am reviewing, but I also wrote the code. The docs could be correct when you review it but get outdated the next day. Some docs describe and ideal or target architecture that doesn't match the real code, so the checklist will have to account for this.                | There could be mismatches I don't notice notice, or ones I introduce after the review. and target designs could be mistaken for current behaviour.            |
-| QR-014 | QR-014 names iPhones and Android phones, but the plan tests Android only, and every iOS browser uses Safari, which lays pages out differently. The test user's task covers only part of the nine step path in `traceability.md`.                                            | iOS-only layout faults including inaccessible buttons due to impossible scrolling or sizing issues.                                                           |
-| QR-016 | QR-016's fit criterion includes representative mobile devices and network conditions, but timings measure off-airfield (e.g. on home Wi-Fi) against an ideal test environment will be faster than real use.                                                                 | Launch and DI timings could pass at home but still be outside required limits on a weaker mobile connection at the airfield.                                  |
 ### Overall assessment
 
-<!--
-Guidance (1.4): a short paragraph, in your own words:
-- How well does the SET of approaches cover the selected requirements?
-- Where is confidence weakest, and why?
-- Which requirement types are well served by testing, and which rely on
-  review, inspection or judgement instead?
--->
-
-%%<Your assessment paragraph.%%
+Together, the approaches cover all 8 requirements, each with its own technique, from automated unit tests to a session with a real user. Confidence is strongest for FR-024 and FR-035: their cases are deterministic, enumerated from the requirement, and rerun in CI. It is weakest in two places. The statistical requirements, SR-016 and QR-016, rest on small samples taken on a test environment rather than production, and off-airfield, so a pass only bounds the failure rate or the p95 loosely. FR-027's pairwise set only guarantees pairs of conditions, and in its all-invalid row the first failing check hides the rest, so a fault that needs three conditions at once can pass. The functional, integrity and measurable requirements are served by testing. Usability (QR-014) and maintainability (QR-017) rely on a person's judgement instead, and SR-003 mostly on inspection of the schema.
 
 ## 7. Deliberately excluded
 
-<!--
-Guidance:
-- List what you are NOT testing in this campaign, and why (e.g. specified but
-  not implemented, no environment available, out of the system boundary).
-- Also name any requirement TYPE you have not covered and why.
-- Recording exclusions with reasons shows judgement; it is not a weakness.
--->
+Requirements:
 
-- <requirement(s) or area>: <reason>%%
-%
-<!--
-FINAL CHECK before committing (grading scheme LO1 + auditor guidance):
-1.1 [ ] Several clearly different requirement types, each with a measurable fit criterion
-1.2 [ ] Unit, integration AND system levels all appear; at least two chains with real file references
-1.3 [ ] Every selected requirement has a precisely named technique with a requirement-based reason
-    [ ] A range of techniques (not one technique everywhere), incl. at least one non-test method
-    [ ] At least one alternative rejected per row; excluded techniques listed
-1.4 [ ] A specific limitation, consequence and mitigation for every row
-    [ ] Overall assessment paragraph written
-All [ ] Exclusions recorded with reasons
-    [ ] Everything in your own words, and you could defend every row out loud in the 1-to-1
-    [ ] All placeholders, comment blocks and LO/course wording deleted
--->
+- **FR-002 (production login):** superseded. Production login is changing to Clerk with per-organisation Microsoft Entra connections, so FR-002 (Entra ID through MSAL as the sole login) is out of date and will be rewritten before it is tested.
+- **QR-016's STARS clause (2 s at p95):** VikingWinch has no STARS API integration yet, so only the 0.1 s and 1 s clauses are tested.
+- **QR-014 on iOS and Safari:** only Android is tested in this campaign (limitation in §6).
+
+Requirement types not covered by the 8:
+
+- **Concurrency (SR-004, launch numbering under concurrent writes):** concurrency is very low, about one request a minute and one driver per winch (§5, QR-016).
+- **Role privilege (SR-012, least privilege across roles):** only the `individual_operator` mode is issued today, so there are no other roles to test (F-04).

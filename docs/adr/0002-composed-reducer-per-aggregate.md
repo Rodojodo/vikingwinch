@@ -68,6 +68,9 @@ We adopt **Option B: One composed reducer per aggregate root**.
 
 - **Domain Event to Action Mapping:**
 
+  The domain event names below are design vocabulary; the code dispatches only
+  the action discriminators.
+
   | Domain Event | Action Discriminator | Aggregate Reducer | Invariant Enforced |
   |---|---|---|---|
   | `remarks/added` | `ADD_REMARK` | `launchReducer` | Updates remark on target `LaunchRecord` within drum history |
@@ -83,10 +86,13 @@ We adopt **Option B: One composed reducer per aggregate root**.
   - `WinchTab` nests the providers hierarchically:
     `SessionIdentityProvider` → `DayOpsProvider` → `TraineeOpsProvider` → `LaunchOpsProvider`.
   - `LaunchOpsProvider` accepts `activeLauncherSn` and `traineeSn` as props
-    passed down from `TraineeOpsProvider`.
+    passed down from `TraineeOpsProvider` (via `WinchTabInner`). It uses
+    `activeLauncherSn`; `traineeSn` is accepted but unused, and a trainee
+    override is passed per call to `executeLaunch` instead.
   - `WinchTabContent` bridges remarks: `RemarksRepairsPanel` accepts an
     `addRemark` callback that submits to the backend via `remarksClient` and
-    then calls `addRemarkToState` from `useLaunchOps()`.
+    then calls `addRemarkToState` from `useLaunchOps()`. Repairs use the same
+    callback, formatted as a remark (`Repair: ... | Worker: ... | Sup: ...`).
   - `DayOpsProvider` accepts an `onDayFinished` callback that transitions
     `SessionStatus` in `SessionIdentityProvider`.
 

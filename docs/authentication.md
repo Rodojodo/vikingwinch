@@ -55,13 +55,15 @@ CLERK_AUDIENCE=vikingwinch_api
 CLERK_JWKS_URL=https://your-clerk-issuer/.well-known/jwks.json
 ```
 
-The token only needs to identify the Clerk user. On first sign-in, the backend
-uses the verified Clerk `sub` to retrieve the user through the Clerk Backend
-API using `CLERK_SECRET_KEY`. The backend reads administrator-managed Clerk
-`public_metadata` fields named `operator_sn` and `squadron_id`, validates them
-against the local database, and creates or updates the local operator
-projection. The local database remains the authorization source after
-provisioning.
+The token only needs to identify the Clerk user. On every authenticated
+request, the backend uses the verified Clerk `sub` to retrieve the user through
+the Clerk Backend API using `CLERK_SECRET_KEY`. The backend reads the user's
+first and last name and the administrator-managed Clerk `public_metadata`
+fields named `operator_sn` (or `service_no`) and `squadron_id`. It checks that
+the squadron exists in the local database and that the service number is not
+linked to another identity, then creates or updates the local operator row.
+Authorization checks read that row, so a change to the Clerk metadata takes
+effect on the next request.
 
 ### 2.3 Attaching the token to requests
 
@@ -90,9 +92,10 @@ MSAL_AUDIENCE=api://your-api-app-id
 The frontend deliberately fails with a configuration error if no API scope is configured. It must not silently request a token for a different audience.
 
 The backend validates the API token, extracts the immutable Entra `oid` and
-`tid`, and uses an app-only Microsoft Graph credential to resolve the user's
-`employeeId`, `department`, and display name. The backend creates or updates
-the local operator projection on first sign-in. The frontend does not make
+`tid`, rejects a `tid` that differs from `MSAL_GRAPH_TENANT_ID`, and uses an
+app-only Microsoft Graph credential to resolve the user's `employeeId`,
+`department`, and display name. The backend creates or updates the local
+operator row on every authenticated request. The frontend does not make
 authorization decisions from a client-side Graph response.
 
 ## 4. Backend token validation
@@ -107,7 +110,7 @@ The backend implementation is in `backend/auth.py`. Protected routers depend on 
 6. Verify the JWT signature using an allowed asymmetric algorithm.
 7. Verify the configured issuer and audience.
 8. Require `exp`, `iat`, and `sub` claims.
-9. Convert the verified claims into a `Principal`.
+9. Resolve the provider identity to a local operator (sections 2.2 and 3) and convert it into a `Principal`.
 
 The backend does not treat an unverified issuer or any frontend state as authorization. The unverified issuer is only used to select which configured key set and validation settings should be applied. Signature, issuer, audience, and time-based claims are checked afterward.
 
@@ -116,8 +119,8 @@ The backend does not treat an unverified issuer or any frontend state as authori
 Authentication failures use standard HTTP semantics:
 
 - `401 Unauthorized`: missing, malformed, expired, unknown-issuer, invalid-signature, invalid-issuer, or invalid-audience token.
-- `403 Forbidden`: a valid token exists, but it is not mapped to the required squadron or operator.
-- `503 Service Unavailable`: the server is missing provider configuration or cannot retrieve signing keys.
+- `403 Forbidden`: a valid token exists, but the identity cannot be provisioned (the user is not found at the provider, the profile is missing name, operator or squadron data, the squadron is not configured locally, or the service number is linked to another identity), or the operator is not mapped to the required squadron, winch or operator.
+- `503 Service Unavailable`: the server is missing provider configuration, cannot retrieve signing keys, or cannot reach the Clerk Backend API or Microsoft Graph.
 
 The backend logs rejection reasons without logging token contents.
 
@@ -130,7 +133,7 @@ Principal(
     provider="clerk",
     mode="individual_operator",
     subject="provider-subject",
-    squadron_id="123 VGS",
+    squadron_id="123vgs",
     operator_sn="SGT-2005",
 )
 ```
@@ -174,12 +177,10 @@ an explicit administrator allow-list. Configure the backend with:
 ```text
 ENVIRONMENT=preview
 ADMIN_OPERATOR_SERVICE_NOS=OFF-1001
-
-APP_TIMEZONE=UTC
 ```
 
 The endpoint is available only when `ENVIRONMENT` is `local` or `preview`;
-`production` is always denied server-side. The frontend reset control
+any other value, including `production`, returns `404` server-side. The frontend reset control
 is separately rendered only when `VITE_ENVIRONMENT` is one of those
 development values. Configure production explicitly as
 `ENVIRONMENT=production` and do not configure administrator service numbers
@@ -201,8 +202,10 @@ This check is applied to winch reads, day-log operations, launch creation, launc
 `authorize_operator` ensures the requested operator exists and matches the caller's authorization:
 
 - An individual-operator principal may access only the operator represented by its token when an operator is supplied as an action actor.
-- Individual users may read other operators in their own squadron where the
-  operational workflow needs trainee, worker, or supervisor records.
+- `GET /operators/{service_no}` returns only the caller's own operator record.
+  Individual users read other operators in their own squadron through
+  `GET /squadrons/{squadron_id}/operators`, which `authorize_squadron` guards,
+  where the operational workflow needs trainee, worker, or supervisor records.
 
 Launches and day logs also validate that the submitted operator and squadron match the authorized winch. This prevents a caller from supplying an otherwise valid operator or squadron belonging to another resource.
 
@@ -215,7 +218,7 @@ local squadron.
 
 ### Backend
 
-The backend needs a complete configuration for at least one provider. A partially configured provider is rejected at startup/request time rather than silently ignored.
+The backend needs a complete configuration for at least one provider. A partially configured provider is rejected with `503` on each protected request (the backend does not check this at startup) rather than silently ignored.
 
 For Clerk:
 
@@ -250,11 +253,12 @@ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=...
 VITE_API_URL=...
 ```
 
-Each Clerk user must have an individual account. An administrator must set
-`public_metadata.operator_sn` and `public_metadata.squadron_id` in Clerk;
-the first authenticated API request then creates the local operator row with
-`auth_provider='clerk'` and the Clerk user ID in `auth_subject`. Existing
-operators are refreshed from the Clerk profile on sign-in. Shared squadron
+Each Clerk user must have an individual account with a first and last name. An
+administrator must set `public_metadata.operator_sn` and
+`public_metadata.squadron_id` in Clerk; the first authenticated API request
+then creates the local operator row with `auth_provider='clerk'` and the Clerk
+user ID in `auth_subject`. Existing operators are refreshed from the Clerk
+profile on every authenticated request. Shared squadron
 credentials are not supported after cutover, and the frontend no longer asks
 the user to select an operator.
 

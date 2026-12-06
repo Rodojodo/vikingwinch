@@ -12,3 +12,7 @@ __pycache__/
 /node_modules/*
 .coverage
 /backend/database/real_seed.sql
+/docs/.obsidian/
+/backend/node_modules/
+/backend/.auth/benchmarking.json
+/backend/test-results/

@@ -1,0 +1,17 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "Playwright QR-016 timing driver (perf/); the backend itself is Python",
+  "scripts": {
+    "perf:login": "playwright open --channel chrome --save-storage=.auth/benchmarking.json https://vikingwinch-benchmarking.up.railway.app/",
+    "perf:check": "playwright test --project=report",
+    "perf:qr016": "playwright test --project=normal",
+    "perf:qr016:throttled": "playwright test --project=throttled"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  },
+  "private": true
+}

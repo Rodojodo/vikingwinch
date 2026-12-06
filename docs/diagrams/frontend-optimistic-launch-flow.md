@@ -203,8 +203,8 @@ launch. The optimistic model handles this through one of two coordinated policie
 
 ### 3. Reconciling Server Confirmation
 - The backend assigns the canonical primary key (`id: number`) and the
-  official sequential launch number (`launch_number: number`, generated under
-  the savepoint retry loop documented in
+  official sequential launch number (`launch_number: number`, assigned under
+  the `SELECT ... FOR UPDATE` row lock documented in
   `docs/diagrams/backend-orchestrated-write-sequence.md`).
 - Confirmation swaps the pending entry with the confirmed canonical record.
 
@@ -224,6 +224,6 @@ launch. The optimistic model handles this through one of two coordinated policie
 | **Dispatch Timing** | After `postLaunchToDb` resolves | Immediately on user action |
 | **Operator Latency** | 100ms – 1500ms (network dependent) | ~0ms (instantaneous) |
 | **Correlation Key** | Server-generated numeric `id` | Client UUID (`clientId`) transitioning to server `id` |
-| **Failure Recovery** | Nothing dispatched; error caught in UI | Explicit rollback action (`ROLLBACK_LAUNCH`) |
+| **Failure Recovery** | Nothing dispatched; `LaunchPanel` logs the error to the console (no message shown to the operator) | Explicit rollback action (`ROLLBACK_LAUNCH`) |
 | **Reducer Actions** | `RECORD_LAUNCH`, `UNDO_LAUNCH` | `RECORD_LAUNCH`, `CONFIRM_LAUNCH`, `ROLLBACK_LAUNCH` |
 | **Undo Interaction** | Calls `removeLaunchFromDb(record.id)` | Guarded while pending, or cancels in-flight abort controller |

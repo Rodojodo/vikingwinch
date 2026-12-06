@@ -1,4 +1,4 @@
-# 🚁 Viking Winch 
+# 🗃️ Viking Winch (EAGLE)
 
 > A digital solution to modernize physical winch logkeeping.
 
@@ -10,15 +10,15 @@ Viking Winch is built with a modern, robust technology stack designed for perfor
 
 - **Frontend**: React, TypeScript, and Vite for a lightning-fast, responsive user interface. ⚛️
 - **Backend**: FastAPI (Python) for a high-performance, asynchronous REST API. ⚡
-- **Database**: MySQL, managed via SQLModel and Alembic for reliable data persistence and schema migrations. 🗄️
-- **Infrastructure**: Docker for containerized database provisioning. 🐳
+- **Database**: MySQL, accessed through async SQLAlchemy (asyncmy) with Alembic for reliable data persistence and schema migrations. 🗄️
+- **Infrastructure**: Docker Compose for the MySQL database and a containerized backend (`backend/Dockerfile`, also used for the Railway deployment). 🐳
 
 ## 📋 Prerequisites
 
 Ensure your development environment meets the following requirements:
 
-- **Python**: `>=3.9` recommended 🐍
-- **Node.js**: `>=18` recommended 🟢
+- **Python**: `>=3.11` (the Docker image uses 3.11, CI uses 3.12) 🐍
+- **Node.js**: 22.22+ or 24.15+ (needed by jsdom 30 for the tests; Vite 8 alone needs 20.19+; CI uses 22) 🟢
 - **Docker**: Installed and running (along with Docker Compose) 📦
 - **uv**: Fast Python package installer and resolver (`curl -LsSf https://astral.sh/uv/install.sh | sh`) 🚀
 
@@ -49,31 +49,28 @@ If you prefer to run the components manually, follow these instructions.
 Both the frontend and backend require environment variables to function correctly.
 
 **Frontend Configuration:**
-Copy the template and configure your Azure credentials (if applicable).
+Copy the template and set the Clerk publishable key (Clerk is the default provider).
 ```bash
 cd vikingwinch-frontend
 cp .env.example .env
 ```
-Ensure `VITE_AZURE_CLIENT_ID` and `VITE_AZURE_TENANT_ID` are set.
+Ensure `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` is set. `VITE_AZURE_CLIENT_ID`, `VITE_AZURE_TENANT_ID` and `VITE_API_SCOPE` are only needed when `VITE_AUTH_PROVIDER="msal"`.
 
-**Backend Configuration:**
-Create a `.env` file in the `backend/` directory:
-```env
-DB_USER=vgs_api
-DB_NAME=vgs_management
-DB_HOST=localhost
-DB_PORT=3306
-DB_PASSWORD=localdev_api
-ENVIRONMENT=local
+**Backend and Database Configuration:**
+Copy the template to a `.env` file in the repository root. Docker Compose and the backend both read it:
+```bash
+cp .env.example .env
 ```
+Fill in the `CLERK_*` values; the database values work as they are for local development. See [docs/authentication.md](docs/authentication.md) for the full list of authentication settings.
 
 ### 2. Database Initialization 🗄️
 
 Ensure the Docker daemon is running, then spin up the MySQL container:
 ```bash
 sudo systemctl enable --now docker
-docker compose up -d
+docker compose up -d db
 ```
+(`docker compose up -d` without `db` also starts the containerized backend on port 8000, which clashes with the local API server below.)
 
 ### 3. Backend Setup 🐍
 

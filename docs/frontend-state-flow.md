@@ -7,7 +7,9 @@ pure aggregate reducers and React Context providers. This architecture ensures
 predictable state transitions, eliminates cross-feature coupling, and maintains
 optimal rendering performance across mobile and airfield tablets.
 
-State flows through a deterministic six-stage pipeline:
+State flows through a deterministic six-stage pipeline. Viking Winch does not
+currently have a root reducer: each provider calls `useReducer` on its own
+aggregate reducer, so stage 4 applies only if slices are ever composed:
 
 ```mermaid
 flowchart LR
@@ -73,7 +75,9 @@ export const launchReducer = (state: LaunchState, action: LaunchAction): LaunchS
 
 ### 4. Root / Composed Reducer Composition & Reference Check
 
-Where slice reducers are composed into an aggregate or root reducer (e.g.
+This is the pattern to follow if slice reducers are ever composed into an
+aggregate or root reducer; no such reducer exists in the code today. Where
+slice reducers are composed into an aggregate or root reducer (e.g.
 combining `launches`, `crew`, and `day` slices), the root reducer invokes child
 reducers and compares the returned references against previous references. If
 none of the slices changed, the root reducer returns the existing root state:
@@ -223,6 +227,11 @@ operator list update), `value={{ ... }}` allocates a new object reference,
 causing all `useLaunchOps()` consumers to re-render even though reducer `state`
 did not change.
 
+**Current status:** `DayOpsProvider` and `SessionIdentityProvider` memoize their
+context value with `useMemo`. `LaunchOpsProvider` and `TraineeOpsProvider` still
+pass an inline object literal, so their consumers re-render whenever the
+provider re-renders.
+
 **Recommended Pattern:** Memoize the context value or ensure callback props
 (`executeLaunch`, `undoLaunch`, etc.) are wrapped in `useCallback` and the value
 object is wrapped in `useMemo`:
@@ -339,6 +348,7 @@ directly in these cases rather than allocating new objects or arrays:
    ```
 
 2. **Undo on Empty History (`launchReducer`):**
+   *(Recommended; not yet implemented)*
    If `UNDO_LAUNCH` is dispatched on a drum with no launches, `slice(0, -1)`
    allocates a new empty array `[]`. Checking length first preserves reference:
    ```typescript
@@ -354,6 +364,7 @@ directly in these cases rather than allocating new objects or arrays:
    ```
 
 3. **Remark on Non-Existent Launch (`launchReducer`):**
+   *(Recommended; not yet implemented)*
    If `ADD_REMARK` targets an ID not present in the drum history, `map()`
    allocates a new array. Verifying record existence preserves reference:
    ```typescript
@@ -378,6 +389,7 @@ directly in these cases rather than allocating new objects or arrays:
 | `traineeReducer` | `src/features/trainee-ops/state/traineeReducer.ts` | Trainee & active launcher selection | `SET_TRAINEE`, `SET_ACTIVE_LAUNCHER` | `default: return state;` |
 | `dayReducer` | `src/features/day-ops/state/dayReducer.ts` | Daily lifecycle, DI, and sign-on flags | `FINISH_DAY`, `RECORD_SIGN_ON`, `RECORD_DI`, `RESET_DAY` | `default: return state;` |
 
-All Viking Winch reducers strictly conform to this identity-preservation rule,
-ensuring high-speed operation and zero unneeded re-renders during high-frequency
-field operations.
+All three reducers preserve identity on unhandled actions (`default: return
+state;`). They do not yet apply the no-op guards above, and two providers do not
+memoize their context value (see "Context-Value Memoization Requirement"), so
+some unneeded re-renders remain.

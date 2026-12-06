@@ -1,0 +1,90 @@
+\documentclass[11pt]{article}
+
+% Language setting
+\usepackage[british]{babel}
+
+% A4, normal margins (portfolio limit: 3 pages, >= 11pt)
+\usepackage[a4paper,top=2cm,bottom=2cm,left=2cm,right=2cm]{geometry}
+
+% Useful packages
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+
+% Learning-outcome statements in blue, as in the template
+\definecolor{lo}{RGB}{47,84,150}
+\newcommand{\lo}[1]{\textcolor{lo}{\textbf{#1}}}
+
+% Compact layout so the five LOs fit in three pages
+\titleformat{\section}{\large\bfseries\color{lo}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{6pt}{2pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\parskip}{2pt}
+\setlist{nosep,leftmargin=*}
+\setlist[enumerate,1]{label=\textcolor{lo}{\textbf{\arabic*.}},leftmargin=1.2em,topsep=1pt}
+\setlist[enumerate,2]{label=\textcolor{lo}{\textbf{\arabic{enumi}.\arabic*}},leftmargin=0pt,itemindent=2.3em,itemsep=1pt}
+
+% Links into the repository (branch with the testing campaign)
+\newcommand{\repo}{https://github.com/Rodojodo/vikingwinch/blob/142-test-requirements-based-test-campaign-instrumentation-and-ci-quality-gates/}
+\newcommand{\ev}[2]{\href{\repo#1}{\texttt{#2}}}
+\newcommand{\doc}[2]{\ev{docs/testing/#1}{#2}}
+
+\title{\vspace{-1.6cm}Software Testing 2026 Portfolio: VikingWinch\vspace{-0.4cm}}
+\author{Geronimo}
+\date{\vspace{-0.9cm}}
+
+\begin{document}
+\maketitle
+
+\section{Outline of the Software Being Tested}
+VikingWinch is a mobile-first web app that replaces the paper winch log sheets used at RAF Air Cadets volunteer gliding squadrons: drivers sign the daily inspection (DI) and cable check, log each launch per drum, record remarks, repairs and trainees, and export the day to the official \texttt{.xls} logsheet. It is a React/TypeScript PWA calling a FastAPI backend (async SQLAlchemy, Alembic, MySQL), authenticated with Clerk and deployed on Railway, with a separate \texttt{benchmarking} environment used for the system tests. It is in beta with about 15 users, and I am the sole developer. Requirements (FR/SR/QR) are in \ev{docs/requirements/system-requirements.md}{system-requirements.md}; all testing evidence is in \href{https://github.com/Rodojodo/vikingwinch/tree/142-test-requirements-based-test-campaign-instrumentation-and-ci-quality-gates/docs/testing}{\texttt{docs/testing/}} on branch \texttt{142-test-requirements-based-\ldots}, with findings F-01--F-16 in the \doc{results/test-log.md}{test log}.
+
+\section{Learning Outcomes}
+\begin{enumerate}
+\item \lo{Analyze requirements to determine appropriate testing strategies [15\%]}
+\begin{enumerate}
+\item \lo{Range of requirements, functional requirements, measurable quality attributes, qualitative requirements.} Aiming for as much range as possible, I selected 8 requirements, each a different type (\doc{testing-strategy.md}{testing-strategy.md} \S1): security FR-024 (no cross-squadron writes), safety FR-027 (repair worker and supervisor authorised and distinct), correctness FR-035 (exported cable-check operator), data integrity SR-003 (no orphan records), liveness SR-016 (API recovers within 30\,s of the database returning), timing QR-016 (p95 $\le$ 0.1\,s local, $<$ 1\,s API), usability QR-014 and maintainability QR-017. Three are functional, two measurable and two qualitative, and each has a pass/fail fit criterion.
+\item \lo{Level of requirements, system, integration, unit.} The type\,$\times$\,level matrix (\S2) spreads them over unit (FR-035), integration (FR-024, FR-027, SR-003), system (SR-016, QR-016), acceptance (QR-014) and review (QR-017). I decomposed two system requirements into chains. \emph{FR-024:} no cross-squadron writes through the API $\rightarrow$ the router--\texttt{auth.py} seam (\ev{backend/domain/launch/test_authz_fr024.py}{test\_authz\_fr024.py}) $\rightarrow$ \texttt{authorize\_winch} and token handling (\ev{backend/domain/auth/test_auth.py}{test\_auth.py}). Tracing it showed every router test ran with a \texttt{provider == "test"} principal that skips authorisation (F-03). \emph{SR-016:} \texttt{/health} recovers $\le$ 30\,s $\rightarrow$ \texttt{db\_unavailable\_handler} in \texttt{main.py} returns the SR-008 503 $\rightarrow$ the session in \texttt{database/session.py}, whose missing connect timeout delays each 503 by about 10\,s (F-15).
+\item \lo{Identifying test approach for chosen attributes.} \S5 names one technique per requirement, why it fits and the alternative rejected: decision table (FR-024), pairwise (FR-027: 8 rows instead of 64), equivalence partitioning (FR-035; BVA rejected as there are no boundaries), schema inspection (SR-003), fault injection with timing over 20 runs (SR-016), statistical testing weighted by an operational profile (QR-016), a usability session (QR-014) and checklist review (QR-017). A second table records 8 techniques I deliberately did not use (e.g.\ catalogue-based, metamorphic, SQL injection) and the risk of each.
+\item \lo{Assess the appropriateness of your chosen testing approach.} \S6 gives each approach a specific limitation and its consequence: pairwise misses three-way faults; FR-024's table is only as complete as its conditions; SQLite in the tests ignores foreign keys; 20 clean SR-016 runs only show a failure rate below 15\%; QR-016 is timed off-airfield, so optimistically; QR-014 covers Android only. Confidence is strongest for FR-024 and FR-035 (deterministic, rerun in CI) and weakest for the statistical SR-016 and QR-016 and for FR-027's pairwise set.
+\end{enumerate}
+
+\item \lo{Design and implement comprehensive test plans with instrumented code [20\%]}
+\begin{enumerate}
+\item \lo{Construction of the test plan.} \doc{test-plan.md}{test-plan.md} ranks the requirements by severity, then likelihood (\S1), and sets effort per tier: critical ones written test-first and gated on every PR, moderate ones rerun each release. The test set evolves by TDD from a baseline (commit \texttt{a8dcb15}: 94 backend tests at 84\%, 234 frontend) (\S2): fit criterion $\rightarrow$ failing test $\rightarrow$ fix. Tracing fit criteria into the code changed the plan before any test ran: FR-027 is only half implemented (the API has no worker field), FR-024 could not fail because of the bypass, and FR-035 grew from 2 to 4 partitions. \S5 maps each requirement onto the V-model, with the risks of that mapping for an incrementally shipped, one-person project.
+\item \lo{Evaluation of the quality of the test plan.} \S6 lists omissions per requirement and rates adequacy: strong for FR-024, FR-027 and FR-035, medium for SR-003, weakest for SR-016, QR-016 and QR-014. One weakness was quantitative: with 20 timings the slowest lies above the true p95 only $1-0.95^{20}\approx64\%$ of the time, so I raised QR-016 to $\ge$ 59 timings per action.
+\item \lo{Instrumentation of the code.} \S3 lists scaffolding and instrumentation per requirement: a principal factory (\texttt{as\_principal}) and FK pragma in \texttt{conftest.py}; an \texttt{exceljs} mock that keeps written cells; \ev{backend/scripts/sr003_fk_report.py}{sr003\_fk\_report.py} comparing FKs in models, migrations and live MySQL; \ev{backend/scripts/sr016_recovery.py}{sr016\_recovery.py}, which stops MySQL through Railway's API and timestamps a probe inside the API container and \texttt{/health} on one clock, checking PID 1 for restarts; and a Playwright driver (\ev{backend/perf/qr016.spec.ts}{qr016.spec.ts}) that injects a click-to-frame timer, so no app code changed. FR-024/027/035 were already observable, so needed only scaffolding; SR-016 and QR-016 needed the most.
+\item \lo{Evaluation of the instrumentation.} \S4 pairs each weakness with an improvement: signed-token test, FK pragma, real-template export test and a single clock are done; deleting the bypass's early returns and branch coverage are not. Using the instrumentation exposed a flaw in it: coverage.py did not trace SQLAlchemy's greenlets, under-reporting \texttt{launch/router.py} as 43\% instead of 78\% (F-11, \doc{results/coverage-greenlet/README.md}{coverage-greenlet}).
+\end{enumerate}
+
+\item \lo{Apply a wide variety of testing techniques and compute test coverage and yield according to a variety of criteria [25\%]}
+\begin{enumerate}
+\item \lo{Range of techniques.} All 8 planned techniques were implemented (\doc{test-report.md}{test-report.md} \S3.1): 23 decision-table rules over three routes, 8 pairwise rows with a test that asserts every pair is covered (\ev{backend/domain/launch/test_repair_fr027.py}{test\_repair\_fr027.py}), 4 partitions plus a real-template test, FK inspection on three sources, 20 fault-injection runs, 1452 timings, one usability session and a review of 11 docs. Deviations are recorded with reasons, including two seeded faults in \texttt{exportLog.ts} to show the partitions can fail.
+\item \lo{Evaluation criteria for the adequacy of the testing.} \S3.2 gives each method a criterion and where it is optimistic: every rule/pair/partition has a test; all 7 references checked in 3 sources (which cannot reveal a reference missing from all of them); zero failures in $n$ runs; for timing, a 95\% upper bound on p95 from the binomial order statistic rather than the max (F-14); each seeded fault fails a test; and $\ge$ 80\% line coverage, gated in CI, which counts the four-part \texttt{if} at \texttt{auth.py:221} after one test.
+\item \lo{Results of testing.} \S3.3: FR-024 23/23; FR-027 3 of 8 rows pass, 5 strict \texttt{xfail} (F-01, \doc{results/fr027/red.txt}{red run}); FR-035 10/10; SR-003 24 pass, 2 \texttt{xfail} (F-07); SR-016 20/20, first 200 within 0.06\,s; QR-016 every p95 within limit (\doc{results/qr016/README.md}{qr016}); QR-014 0 questions in 27\,s; QR-017 54 doc mismatches fixed. Backend grew from 94 to 182 tests. Yield: 16 findings, 9 from inspecting or tracing and 7 from writing or running tests; 5 fixed, 2 accepted, 9 open.
+\item \lo{Evaluation of the results.} \S3.4: both seeded faults were caught; switching the bypass back on failed 9 of 23 FR-024 rules (\doc{results/fr024/bypass-check.txt}{bypass-check}), so the other 14 are not yet shown able to fail; 9 of 10 p95 bounds are within limit (throttled sign-on: 1064\,ms); coverage is 94\% backend lines, but 85.7\% once test files are excluded, and 92.8\% lines / 80.6\% branches frontend.
+\end{enumerate}
+
+\item \lo{Evaluate the limitations of a given testing process, using statistical methods where appropriate, and summarise outcomes [25\%]}
+\begin{enumerate}
+\item \lo{Identifying gaps and omissions in the testing process.} \doc{test-evaluation.md}{test-evaluation.md} \S4.1 analyses FR-024 (functional) and QR-016 (measurable) in depth, then lists 8 gaps: no independent tester (G1), an unrepresentative environment (G2), weak suite-strength measures (G3), masking in FR-027's all-invalid row, which passes even on today's broken code (G4), small samples (G5), no real usage data for the operational profile (G6), a partial usability task (G7) and nothing guarding docs from drift (G8). The evaluation changed the tests: FR-027's target moved from pairwise to MC/DC.
+\item \lo{Identifying target coverage/performance levels for the different testing procedures.} \S4.2 sets a production target per procedure with its reason. For the statistical ones, zero failures in $n$ runs bound the failure rate $p$ at 95\% confidence when $n \ge \ln 0.05/\ln(1-p)$: SR-016 needs 59/59 runs for $p<5\%$, and QR-016 needs the 95\% bound within limit in both profiles. Others: FR-027's 7 MC/DC rows with 0 \texttt{xfail}, $\ge$ 80\% branch coverage, and $\ge$ 80\% mutation score on \texttt{auth.py} and \texttt{exportLog.ts}.
+\item \lo{Discussing how the testing carried out compares with the target levels.} \S4.3: of 9 measured targets, 3 are met (FR-024, FR-035, QR-017), 1 partly (coverage) and 5 not. Each miss is explained: FR-027 and SR-003 have known faults in production code (F-01, F-07); SR-016 misses on sample size only (20 of 59); QR-016's one bound over the limit comes from two sign-ons spending 932--951\,ms in the API plus a new screen's render; QR-014 needs per-driver accounts the beta lacks.
+\item \lo{Discussion of what would be necessary to achieve the target levels.} \S4.4 orders the work by severity: fix \texttt{POST /launches/repairs} and remove the \texttt{xfail}s; delete the bypass, enable branch coverage and gate a mutmut score on \texttt{auth.py}; add the \texttt{day\_log.trainee} FK; 39 more SR-016 runs; for QR-016, a fresh 200 timings with $n$ fixed in advance (bound = 196th fastest), as pooling with the failed 59 would push the false-pass chance above 5\%; and an independent tester.
+\end{enumerate}
+
+\item \lo{Conduct reviews, inspections, and design and implement automated testing processes [15\%]}
+\begin{enumerate}
+\item \lo{Identify and apply review criteria to selected parts of the code and identify issues in the code.} \doc{review-and-ci.md}{review-and-ci.md} \S5.1 applies a checklist (C1 every write path authorises, C2 fail closed with no test-only paths, C3 errors reach the user) to \texttt{auth.py}, the launch routers and \texttt{LaunchPanel.tsx}, finding F-01--F-04 and launch failures that are only logged to the console. Inspection found the bypass that no amount of tests built on the same fixture could. The \doc{results/docs-review.md}{docs review} (QR-017) fixed 54 mismatches and logged 6 code/config problems.
+\item \lo{Construct an appropriate CI pipeline for the software.} Today \texttt{backend-ci.yml} (pytest, 80\% coverage, ruff) and \texttt{frontend-ci.yml} (tsc, oxlint, Vitest at 80\%) are required by the \texttt{dev} ruleset, and \ev{.github/workflows/prod-xfail-gate.yml}{prod-xfail-gate.yml} rejects expected failures on PRs into \texttt{prod}. \S5.2 designs a two-stage pipeline: every PR adds branch coverage, import-linter, a MySQL service-container job after \texttt{alembic upgrade head}, and CodeQL with secret scanning; PRs into \texttt{prod} add the SR-016 and QR-016 drivers; only \texttt{prod} deploys.
+\item \lo{Automate some aspects of the testing.} FR-024, FR-027, FR-035 and SR-003 run automatically on every PR; strict \texttt{xfail} lets tests written first sit in CI until the fix lands. \S5.3 places fast, deterministic tests per PR and slow, environment-dependent ones per release, with beta and production pass levels.
+\item \lo{Demonstrate the CI pipeline functions as expected.} The prod gate fails today on the 7 expected failures, as intended (\doc{results/fr027/ci-view.txt}{ci-view}). \S5.4 maps each stage to an issue it would catch, e.g.\ F-10 (30 of 94 tests failed once FKs were enforced) for the MySQL job. Still to evidence: a clean PR passing every gate, and ruleset screenshots showing a red check blocks merging.
+\end{enumerate}
+\end{enumerate}
+
+\end{document}

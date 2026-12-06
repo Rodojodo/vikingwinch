@@ -74,9 +74,11 @@ sequenceDiagram
             Tab ->> Identity: setSessionStatus({ status: 'open', winchId })
         end
 
-        alt Inspection needed (!hasDiToday)
+        alt Day finished (finish_day log exists)
+            Content ->> Content: setView('skylog') [SkylogValues]
+        else Inspection needed (!hasDiToday)
             Content ->> Content: setView('inspection') [DailyInspectionPanel]
-        else Sign-on needed (no signOnLogs or operator mismatch)
+        else Sign-on needed (no signOnLogs, or latest sign-on is another operator)
             Content ->> Content: setView('sign_on') [SignOnPanel]
         else Ready for launching
             Content ->> Content: setView('launch') [LaunchPanel]
@@ -95,18 +97,27 @@ sequenceDiagram
     Note over Operator,DayOps: 3. Active Operations (Open State)
     opt Daily Inspection
         Operator ->> Content: Complete DI checklist & submit hours
-        Content ->> DayOps: recordDI(null, hours)
+        Content ->> DayOps: recordDI(hours)
         DayOps ->> Backend: POST /winch/{id}/day_log (type: 'di')
         DayOps ->> DayOps: dispatch({ type: 'RECORD_DI' })
+        opt Drum totals corrected
+            Content ->> Backend: postLaunchCorrections() → POST /launches/corrections
+        end
         Content ->> Content: setView('sign_on')
     end
 
     opt Operator Sign-On
-        Operator ->> Content: Confirm walkaround & sign-on
-        Content ->> DayOps: recordSignOn(traineeSn)
-        DayOps ->> Backend: POST /winch/{id}/day_log (type: 'sign_on')
-        DayOps ->> DayOps: dispatch({ type: 'RECORD_SIGN_ON', payload: { ... } })
+        Operator ->> Content: Confirm walkaround & sign-on (SignOnPanel)
+        Content ->> Backend: SignOnPanel: postDayLogToDb (type: 'sign_on')
+        Content ->> TraineeOps: setTrainee(traineeSn)
+        Note over Content,DayOps: Initial sign-on bypasses DayOps, so RECORD_SIGN_ON is not dispatched
         Content ->> Content: setView('launch')
+    end
+
+    opt Cable Check (required before the first launch)
+        Operator ->> Content: Sign cable check (LaunchPanel)
+        Content ->> DayOps: recordCableCheck()
+        DayOps ->> Backend: POST /winch/{id}/day_log (type: 'cable_check')
     end
 
     opt Flight Launches & Remarks
@@ -116,22 +127,22 @@ sequenceDiagram
         LaunchOps ->> LaunchOps: dispatch({ type: 'RECORD_LAUNCH', ... })
     end
 
-    opt Review Skylog Values
-        Operator ->> Content: Click "Show skylog values"
-        Content ->> Content: setView('skylog') [SkylogValues]
-        Operator ->> Content: Click "Back"
-        Content ->> Content: setView('launch')
+    opt Trainee change during the day (TraineeAssignmentPanel)
+        Content ->> DayOps: recordSignOn(traineeSn)
+        DayOps ->> Backend: POST /winch/{id}/day_log (type: 'sign_on')
+        DayOps ->> DayOps: dispatch({ type: 'RECORD_SIGN_ON', payload: { ... } })
+        Content ->> TraineeOps: setTrainee(traineeSn)
     end
 
     %% 4. Day Finish (Closure Phase)
     Note over Operator,Identity: 4. Session Closure (Closed State)
     Operator ->> Content: Finish Day (FinishDayPanel)
-    Content ->> DayOps: finishDay(details)
+    Content ->> DayOps: finishDay(hours)
     DayOps ->> Backend: POST /winch/{id}/day_log (type: 'finish_day')
     DayOps ->> DayOps: dispatch({ type: 'FINISH_DAY' })
     DayOps ->> Tab: onDayFinished()
     Tab ->> Identity: setSessionStatus({ status: 'closed', winchId })
-  Content ->> Content: UI reflects closed status, exportLog available
+    Content ->> Content: setView('skylog') [SkylogValues: export available]
 ```
 
 ---
@@ -148,7 +159,7 @@ sequenceDiagram
 ### 2. `hydrating`
 - **Trigger:** Winch selection or tab switch to a selected winch.
 - **Immediate State:** Status becomes `{ status: 'hydrating', winchId }`, and
-  the view changes to `loading` (spinner).
+  the view changes to `loading` (which renders nothing).
 - **Data Fetching Architecture:**
   - **Squadron Operators Hook:** Handled by an independent `useEffect` keyed on
     `squadronId`. When `squadronId` is present, it invokes
@@ -173,21 +184,23 @@ sequenceDiagram
 - **Sub-flow Routing (`TabView`):**
   1. `inspection` (`DailyInspectionPanel`): Shown if no Daily Inspection (`di`)
      log exists for today.
-  2. `sign_on` (`SignOnPanel`): Shown if inspection exists, but no sign-on log
-     exists for the current operator.
-  3. `launch` (`LaunchPanel`): Main operations view displaying drum controls,
-     counters, launch history, remarks/repairs panels, and the trainee wing.
-  4. `skylog` (`SkylogValues`): Full-panel summary displaying cumulative launch
-     counts and details for logbook synchronization; provides an `onBack`
-     action returning to `'launch'`.
-- **Allowed Operations:** Dispatching launches, logging remarks, viewing skylog
-  values, signing on crew, and finishing the day.
+  2. `sign_on` (`SignOnPanel`): Shown if inspection exists, but there is no
+     sign-on log today or the latest one is for a different operator.
+  3. `launch` (`LaunchPanel`): Main operations view displaying the cable
+     check, drum controls, counters, launch history, remarks/repairs panels,
+     and the trainee wing.
+- **Allowed Operations:** Signing the cable check, dispatching launches,
+  logging remarks, changing trainee, and finishing the day.
 
 ### 4. `closed`
 - **Trigger:** Either hydrated from a historical `finish_day` log, or
   triggered during active operations via `FinishDayPanel`.
 - **State Effect:** Status becomes `{ status: 'closed', winchId }`.
+- **Rendered View:** `skylog` (`SkylogValues`), a full-panel summary of the
+  day's launch counts and hours for logbook synchronization. It has no route
+  back to `launch`.
 - **System Behavior:**
   - Day operations are finalized.
-  - The day log spreadsheet export (`exportLog`) is enabled.
-  - Prevents subsequent modifications to the finalized day session.
+  - The day log spreadsheet export (`exportLog`) is available from `SkylogValues`.
+  - No launch controls are rendered, and the backend rejects new launches and
+    corrections for a finished day (`400`).

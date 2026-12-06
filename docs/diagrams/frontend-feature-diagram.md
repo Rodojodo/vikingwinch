@@ -5,9 +5,12 @@ Source of truth: `vikingwinch-frontend/.oxlintrc.json` and
 
 ## Architecture Layers
 
-The Viking Winch frontend enforces a strict unidirectional layer hierarchy:
-`app/` → `features/{name}/` → `core/`. Lower layers must never depend on higher
-layers, and feature slices must never import from sibling feature slices.
+The Viking Winch frontend is organised as `app/` (and `pages/`) →
+`features/{name}/` → `core/`. Only one rule is enforced: feature slices must
+never import from sibling feature slices. Features do import the shared
+session hook `app/hooks/useSessionIdentity` (seven files) and `themes/`, so the
+hierarchy is a convention rather than a strict one-way rule; `core/` does not
+import from `features/`.
 
 ```mermaid
 flowchart TD
@@ -190,27 +193,33 @@ flowchart TD
    `LaunchOpsProvider`, so `LaunchOpsProvider` can resolve the effective
    operator without importing from `trainee-ops`.
 2. **Remarks on Launches:** `RemarksRepairsPanel` is nested directly inside
-   `LaunchPanel`. It collects remark input and submits it to the backend via
-   `remarksClient.ts`. It invokes an `addRemark` callback prop passed down
-   by `WinchTabContent`, which in turn calls `addRemarkToState` from
-   `useLaunchOps()`. This dispatches `ADD_REMARK` into `launchReducer` without
+   `LaunchPanel`. It collects remark (and repair) input and invokes an
+   `addRemark` callback prop passed down by `WinchTabContent`, which submits
+   it to the backend via `remarksClient.ts` (`POST /launches/remarks`) and
+   then calls `addRemarkToState` from `useLaunchOps()`. Repairs are sent as
+   remarks in the form `Repair: ... | Worker: ... | Sup: ...`; the frontend
+   does not call `POST /launches/repairs`. This dispatches `ADD_REMARK` into `launchReducer` without
    `remarks-repairs` importing `launch-ops`.
 3. **Daily Inspections & Sign-On:** `DailyInspectionPanel` (from `winch-ops`)
-   triggers `recordDI` from `useDayOps()`, and `SignOnPanel` (from `day-ops`)
-   triggers `setTrainee` from `useTraineeOps()`, coordinated through view
-   transitions in `WinchTabContent`.
+   triggers `recordDI` from `useDayOps()` and, if drum totals were corrected,
+   `postLaunchCorrections` (`launch-ops`) through callbacks from
+   `WinchTabContent`. `SignOnPanel` (from `day-ops`) posts the sign-on day log
+   itself and triggers `setTrainee` from `useTraineeOps()`. These are
+   coordinated through view transitions in `WinchTabContent`.
 4. **Session Lifecycle & Day Completion:** `FinishDayPanel` (nested within
-   `LaunchPanel`) calls `handleExportLog` and day finish logic. `DayOpsProvider`
+   `LaunchPanel`) calls `finishDay` from `useDayOps()`. `DayOpsProvider`
    fires `onDayFinished()`. `WinchTab` handles this callback to transition
-   `SessionIdentityProvider` status to `{ status: 'closed', winchId }`.
+   `SessionIdentityProvider` status to `{ status: 'closed', winchId }`, and
+   `WinchTabContent` switches to the `skylog` view, where `SkylogValues`
+   calls `handleExportLog`.
 
 ## Feature Slices Directory Map
 
 | Slice | Primary Path | State / Reducer | Key Responsibilities |
 |---|---|---|---|
-| `auth` | `src/features/auth/` | N/A (MSAL Context) | Microsoft Entra authentication, Graph API client, token acquisition |
+| `auth` | `src/features/auth/` | N/A | MSAL configuration (`authConfig.ts`) and auth types only. Clerk (the default) and token acquisition live in `src/main.tsx` and `src/pages/App.tsx` |
 | `day-ops` | `src/features/day-ops/` | `dayReducer.ts` | Daily logs, DI record, operator sign-on, day finish, `SignOnPanel`, `FinishDayPanel`, `SkylogValues` |
 | `launch-ops` | `src/features/launch-ops/` | `launchReducer.ts` | Left/right drum launch execution, launch history, derived winch stats, `LaunchPanel`, `DrumControl` |
 | `remarks-repairs` | `src/features/remarks-repairs/` | N/A (API client + UI) | Remark and repair entry panels (`RemarksRepairsPanel`), backend submission |
 | `trainee-ops` | `src/features/trainee-ops/` | `traineeReducer.ts` | Trainee selection, active launcher assignment, `TraineeWing`, `TraineeAssignmentPanel` |
-| `winch-ops` | `src/features/winch-ops/` | N/A (view routing) | Winch selection panel (`WinchSelectPanel`), daily inspection checklist panel (`DailyInspectionPanel`) |
+| `winch-ops` | `src/features/winch-ops/` | N/A (view routing) | Winch selection panel (`WinchSelectPanel`), daily inspection checklist panel (`DailyInspectionPanel`), development reset control (`DevResetDayControl`) |
