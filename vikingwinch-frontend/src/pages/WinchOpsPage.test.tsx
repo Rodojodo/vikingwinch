@@ -1,7 +1,6 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {WinchOpsPage} from './WinchOpsPage.tsx';
-import {useMsal} from '@azure/msal-react';
 import {getWinchesForSquadron} from '../features/winch-ops/api/winchClient.ts';
 import type {WinchRead} from '../features/winch-ops/types';
 
@@ -9,8 +8,8 @@ vi.mock('../features/winch-ops/api/winchClient.ts', () => ({
     getWinchesForSquadron: vi.fn(),
 }));
 
-vi.mock('@azure/msal-react', () => ({
-    useMsal: vi.fn(),
+vi.mock('@clerk/react', () => ({
+    UserButton: () => <button data-testid="user-button">User</button>,
 }));
 
 vi.mock('./WinchTab', () => ({
@@ -27,68 +26,28 @@ vi.mock('./WinchTab', () => ({
 }));
 
 describe('WinchOpsPage', () => {
-    const mockLogoutRedirect = vi.fn().mockResolvedValue(undefined);
-
-    const setMsalMock = (accountName: string | null, accounts: Array<{ name: string }> = []) => {
-        vi.mocked(useMsal).mockReturnValue({
-            instance: {
-                getActiveAccount: () => (accountName ? { name: accountName } : null),
-                logoutRedirect: mockLogoutRedirect,
-            },
-            accounts,
-        } as never);
-    };
-
     beforeEach(() => {
         vi.clearAllMocks();
         vi.mocked(getWinchesForSquadron).mockResolvedValue([
             {id: 1, squadron_id: 'sqn1', registration: 'Winch 1'},
             {id: 2, squadron_id: 'sqn1', registration: 'Winch 2'},
         ]);
-        setMsalMock('Active User');
     });
 
-    it('renders with active account and squadron id', async () => {
-        render(<WinchOpsPage squadronId="sqn1" operatorSn="123" />);
+    it('shows the operator service number and loads squadron winches', async () => {
+        render(<WinchOpsPage squadronId="sqn1" operatorSn="SGT-2005" />);
         expect(screen.getByText('Winch Log')).toBeInTheDocument();
-        expect(screen.getByText('Active User')).toBeInTheDocument();
+        expect(screen.getByText('SGT-2005')).toBeInTheDocument();
 
         await waitFor(() => {
             expect(getWinchesForSquadron).toHaveBeenCalledWith('sqn1');
         });
     });
 
-    it('renders with fallback account name', () => {
-        setMsalMock(null, [{ name: 'Fallback User' }]);
-
+    it('renders the Clerk user button instead of a sign-out button', () => {
         render(<WinchOpsPage squadronId="sqn1" operatorSn="123" />);
-        expect(screen.getByText('Fallback User')).toBeInTheDocument();
-    });
-
-    it('renders with unknown operator if no account', () => {
-        setMsalMock(null, []);
-
-        render(<WinchOpsPage squadronId="sqn1" operatorSn="123" />);
-        expect(screen.getByText('Unknown Operator')).toBeInTheDocument();
-    });
-
-    it('handles sign out', async () => {
-        render(<WinchOpsPage squadronId="sqn1" operatorSn="123" />);
-        const signOutBtn = screen.getByRole('button', { name: 'Sign out' });
-        fireEvent.click(signOutBtn);
-        expect(mockLogoutRedirect).toHaveBeenCalled();
-    });
-
-    it('handles sign out error gracefully', async () => {
-        mockLogoutRedirect.mockRejectedValueOnce(new Error('Logout failed'));
-        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-        render(<WinchOpsPage squadronId="sqn1" operatorSn="123" />);
-        const signOutBtn = screen.getByRole('button', { name: 'Sign out' });
-        fireEvent.click(signOutBtn);
-        await waitFor(() => {
-            expect(consoleError).toHaveBeenCalledWith(expect.any(Error));
-        });
-        consoleError.mockRestore();
+        expect(screen.getByTestId('user-button')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
     });
 
     it('logs error if fetch winches fails', async () => {

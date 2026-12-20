@@ -19,8 +19,8 @@ tested.
 
 | Area | Representative test conditions | Techniques |
 |---|---|---|
-| Authentication | no token; wrong scheme; expired token; unknown issuer; wrong audience; missing squadron/operator mapping; valid Clerk/MSAL token | Equivalence partitioning, negative testing, decision table |
-| Authorization | same squadron; different squadron; unknown winch; operator from another squadron; individual MSAL operator versus squadron-wide operation | Decision table, boundary/error guessing |
+| Authentication | no token; wrong scheme; expired token; unknown issuer; wrong audience; missing squadron/operator mapping; valid Clerk token | Equivalence partitioning, negative testing, decision table |
+| Authorization | same squadron; different squadron; unknown winch; operator from another squadron; another operator in the same squadron | Decision table, boundary/error guessing |
 | Winch selection/status | empty squadron; one/multiple winches; duplicate tab attempt; default, DI complete, in-use, and finished statuses | State transition testing, equivalence classes |
 | DI | missing values; zero; decimal drum values; negative values; malformed hours; cloud values missing; changed one drum; changed both drums | Boundary value analysis, input partitioning, state testing |
 | Sign-on | no trainee; valid trainee; current operator as trainee; reload existing log; cross-squadron operator | Decision table, data-flow testing |
@@ -58,8 +58,8 @@ success-shaped state update.
 ### Security and privacy
 
 Use test identities and synthetic service numbers only. Verify token
-validation, squadron isolation, resource-level authorization, production
-MSAL-only configuration, documentation exposure, CORS behaviour, offline
+validation, squadron isolation, resource-level authorization, invite-only
+sign-up, documentation exposure, CORS behaviour, offline
 storage/synchronization protection, role-based administration, audit
 integrity, and that logs/errors do not contain bearer tokens or complete
 claims. The product baseline is UK GDPR and applicable MOD JSP controls.

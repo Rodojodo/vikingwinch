@@ -11,6 +11,7 @@ from alembic import context
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from database.base import Base
+from database.credentials import resolve_db_password
 # Ensure all domain models are imported so Alembic sees them
 from domain.day_log.model import Day_Log  # noqa: F401
 from domain.launch.model import Launch  # noqa: F401
@@ -46,12 +47,7 @@ configured_db_password = (
     or os.environ.get("MYSQL_PASSWORD")
 )
 
-if ENVIRONMENT == "production" and not configured_db_password:
-    from azure.identity import DefaultAzureCredential
-    credential = DefaultAzureCredential()
-    DB_PASSWORD = credential.get_token("https://ossrdbms-aad.database.windows.net/.default").token
-else:
-    DB_PASSWORD = configured_db_password
+DB_PASSWORD = resolve_db_password(ENVIRONMENT, configured_db_password)
 
 DATABASE_URL = f"mysql+asyncmy://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 config.set_main_option("sqlalchemy.url", DATABASE_URL)

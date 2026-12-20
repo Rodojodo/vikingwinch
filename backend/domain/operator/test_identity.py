@@ -4,7 +4,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
 
-from domain.operator.identity import GraphOperator, _get_clerk_operator, resolve_operator
+from domain.operator.identity import ClerkOperator, _get_clerk_operator, resolve_operator
 from domain.operator.model import Operator
 from domain.squadron.model import Squadron
 
@@ -22,7 +22,7 @@ async def test_clerk_subject_requires_provisioning_data(db_session, monkeypatch)
     )
 
     with pytest.raises(HTTPException) as error:
-        await resolve_operator(db_session, "clerk", "clerk-user", None)
+        await resolve_operator(db_session, "clerk-user")
 
     assert error.value.status_code == 403
 
@@ -36,11 +36,10 @@ async def test_clerk_first_sign_in_provisions_from_public_metadata(db_session, m
         AsyncMock(return_value=_clerk_operator()),
     )
 
-    operator = await resolve_operator(db_session, "clerk", "clerk-user", None)
+    operator = await resolve_operator(db_session, "clerk-user")
 
     assert operator.service_no == "SGT-2005"
     assert operator.squadron_id == "123 VGS"
-    assert operator.auth_provider == "clerk"
     assert operator.auth_subject == "clerk-user"
     assert operator.qualification_level == "operator"
 
@@ -85,7 +84,6 @@ async def test_clerk_sign_in_updates_existing_projection(db_session, monkeypatch
     db_session.add(
         Operator(
             service_no="SGT-2005",
-            auth_provider="clerk",
             auth_subject="clerk-user",
             name="Old Name",
             squadron_id="123 VGS",
@@ -96,7 +94,7 @@ async def test_clerk_sign_in_updates_existing_projection(db_session, monkeypatch
     monkeypatch.setattr(
         "domain.operator.identity._get_clerk_operator",
         AsyncMock(
-            return_value=GraphOperator(
+            return_value=ClerkOperator(
                 service_no="SGT-2005",
                 name="Updated Name",
                 squadron_id="123 VGS",
@@ -104,7 +102,7 @@ async def test_clerk_sign_in_updates_existing_projection(db_session, monkeypatch
         ),
     )
 
-    operator = await resolve_operator(db_session, "clerk", "clerk-user", None)
+    operator = await resolve_operator(db_session, "clerk-user")
 
     assert operator.name == "Updated Name"
     assert (
@@ -115,58 +113,11 @@ async def test_clerk_sign_in_updates_existing_projection(db_session, monkeypatch
 
 
 @pytest.mark.asyncio
-async def test_msal_first_sign_in_provisions_from_graph(db_session, monkeypatch):
-    db_session.add(Squadron(id="123 VGS"))
-    await db_session.commit()
+async def test_clerk_rejects_unknown_squadron(db_session, monkeypatch):
+    # No Squadron row exists; the Clerk profile names 999 VGS.
     monkeypatch.setattr(
-        "domain.operator.identity._get_graph_operator",
-        AsyncMock(return_value=_graph_operator()),
-    )
-
-    operator = await resolve_operator(db_session, "msal", "entra-user", "tenant")
-
-    assert operator.service_no == "SGT-2005"
-    assert operator.auth_provider == "msal"
-    assert operator.auth_subject == "entra-user"
-    assert operator.auth_tenant_id == "tenant"
-    assert operator.qualification_level == "operator"
-
-
-@pytest.mark.asyncio
-async def test_msal_sign_in_updates_existing_projection(db_session, monkeypatch):
-    db_session.add(Squadron(id="123 VGS"))
-    db_session.add(
-        Operator(
-            service_no="SGT-2005",
-            auth_provider="msal",
-            auth_subject="entra-user",
-            auth_tenant_id="tenant",
-            name="Old Name",
-            squadron_id="123 VGS",
-            qualification_level="operator",
-        )
-    )
-    await db_session.commit()
-    monkeypatch.setattr(
-        "domain.operator.identity._get_graph_operator",
-        AsyncMock(return_value=GraphOperator(
-            service_no="SGT-2005",
-            name="Updated Name",
-            squadron_id="123 VGS",
-        )),
-    )
-
-    operator = await resolve_operator(db_session, "msal", "entra-user", "tenant")
-
-    assert operator.name == "Updated Name"
-    assert (await db_session.scalar(select(Operator).where(Operator.service_no == "SGT-2005"))).name == "Updated Name"
-
-
-@pytest.mark.asyncio
-async def test_msal_rejects_unknown_squadron(db_session, monkeypatch):
-    monkeypatch.setattr(
-        "domain.operator.identity._get_graph_operator",
-        AsyncMock(return_value=GraphOperator(
+        "domain.operator.identity._get_clerk_operator",
+        AsyncMock(return_value=ClerkOperator(
             service_no="SGT-2005",
             name="David Miller",
             squadron_id="999 VGS",
@@ -174,18 +125,43 @@ async def test_msal_rejects_unknown_squadron(db_session, monkeypatch):
     )
 
     with pytest.raises(HTTPException) as error:
-        await resolve_operator(db_session, "msal", "entra-user", "tenant")
+        await resolve_operator(db_session, "clerk-user")
 
     assert error.value.status_code == 403
+    assert error.value.detail == "Operator's squadron is not configured"
 
 
 @pytest.mark.asyncio
-async def test_msal_rejects_service_number_identity_collision(db_session, monkeypatch):
+async def test_clerk_rejects_service_number_linked_to_another_identity(db_session, monkeypatch):
     db_session.add(Squadron(id="123 VGS"))
     db_session.add(
         Operator(
             service_no="SGT-2005",
-            auth_provider="clerk",
+            auth_subject="user_original",
+            name="David Miller",
+            squadron_id="123 VGS",
+            qualification_level="operator",
+        )
+    )
+    await db_session.commit()
+    monkeypatch.setattr(
+        "domain.operator.identity._get_clerk_operator",
+        AsyncMock(return_value=_clerk_operator()),
+    )
+
+    with pytest.raises(HTTPException) as error:
+        await resolve_operator(db_session, "user_other")
+
+    assert error.value.status_code == 403
+    assert error.value.detail == "Operator service number is already linked to another identity"
+
+
+@pytest.mark.asyncio
+async def test_clerk_rejects_operator_number_change_for_linked_identity(db_session, monkeypatch):
+    db_session.add(Squadron(id="123 VGS"))
+    db_session.add(
+        Operator(
+            service_no="SGT-2005",
             auth_subject="clerk-user",
             name="David Miller",
             squadron_id="123 VGS",
@@ -194,30 +170,23 @@ async def test_msal_rejects_service_number_identity_collision(db_session, monkey
     )
     await db_session.commit()
     monkeypatch.setattr(
-        "domain.operator.identity._get_graph_operator",
-        AsyncMock(return_value=GraphOperator(
-            service_no="SGT-2005",
+        "domain.operator.identity._get_clerk_operator",
+        AsyncMock(return_value=ClerkOperator(
+            service_no="SGT-9999",
             name="David Miller",
             squadron_id="123 VGS",
         )),
     )
 
     with pytest.raises(HTTPException) as error:
-        await resolve_operator(db_session, "msal", "entra-user", "tenant")
+        await resolve_operator(db_session, "clerk-user")
 
     assert error.value.status_code == 403
+    assert error.value.detail == "Provider operator number does not match the linked identity"
 
 
-def _graph_operator() -> GraphOperator:
-    return GraphOperator(
-        service_no="SGT-2005",
-        name="David Miller",
-        squadron_id="123 VGS",
-    )
-
-
-def _clerk_operator() -> GraphOperator:
-    return GraphOperator(
+def _clerk_operator() -> ClerkOperator:
+    return ClerkOperator(
         service_no="SGT-2005",
         name="David Miller",
         squadron_id="123 VGS",

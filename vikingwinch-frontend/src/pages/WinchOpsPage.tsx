@@ -1,13 +1,11 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {AppBar, Box, Button, IconButton, Tab, Tabs, Toolbar, Typography} from '@mui/material';
+import {AppBar, Box, IconButton, Tab, Tabs, Toolbar, Typography} from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import AddIcon from '@mui/icons-material/Add';
-import {useMsal} from '@azure/msal-react';
 import {UserButton} from '@clerk/react';
 import {WinchTab} from './WinchTab';
 import {getWinchesForSquadron} from '../features/winch-ops/api/winchClient';
 import type {WinchRead} from '../features/winch-ops/types';
-import {AUTH_PROVIDER} from './App';
 import {DevResetDayControl} from '../features/winch-ops/components/DevResetDayControl';
 import {
     compactAppBarSx,
@@ -32,11 +30,6 @@ interface TabData {
 }
 
 export const WinchOpsPage = ({ squadronId, operatorSn }: WinchOpsPageProps) => {
-    // MSAL account handling preserved for production
-    const { accounts, instance } = useMsal();
-    const activeAccount = instance?.getActiveAccount ? instance.getActiveAccount() || accounts?.[0] : undefined;
-    const operatorName = AUTH_PROVIDER === 'clerk' ? operatorSn : (activeAccount?.name || 'Unknown Operator');
-
     const [tabs, setTabs] = useState<TabData[]>([{ id: '1', winchId: null }]);
     const [activeTabId, setActiveTabId] = useState<string>('1');
     const [availableWinches, setAvailableWinches] = useState<WinchRead[]>([]);
@@ -100,38 +93,12 @@ export const WinchOpsPage = ({ squadronId, operatorSn }: WinchOpsPageProps) => {
                         Winch Log
                     </Typography>
                     <Typography variant="body1" sx={compactOperatorNameSx}>
-                        {operatorName}
+                        {operatorSn}
                     </Typography>
                     <DevResetDayControl/>
-                    {AUTH_PROVIDER === 'clerk' ? (
-                        <Box sx={compactUserButtonWrapperSx}>
-                            <UserButton/>
-                        </Box>
-                    ) : (
-                        <Button
-                            size="small"
-                            onClick={() => instance.logoutRedirect().catch(console.error)}
-                            sx={{
-                                textTransform: 'none',
-                                backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                                border: '1px solid rgba(255, 255, 255, 0.1)',
-                                borderRadius: '12px',
-                                color: 'text.primary',
-                                overflow: 'hidden',
-                                transition: 'all 0.2s ease',
-                                px: {xs: 1, sm: 2},
-                                fontSize: {xs: '0.7rem', sm: '0.85rem'},
-                                '&:hover': {
-                                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                                    borderColor: 'primary.main',
-                                    color: 'primary.main',
-                                    transform: 'translateY(-2px)',
-                                },
-                            }}
-                        >
-                            Sign out
-                        </Button>
-                    )}
+                    <Box sx={compactUserButtonWrapperSx}>
+                        <UserButton/>
+                    </Box>
                 </Toolbar>
             </AppBar>
             <Box sx={compactTabBarSx}>

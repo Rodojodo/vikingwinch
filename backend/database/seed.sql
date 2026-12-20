@@ -13,13 +13,13 @@ INSERT INTO winches (id, registration, squadron_id) VALUES
 (4, 'G-WNC4', '321vgs');
 
 -- 3. POPULATE OPERATORS
--- (Using unique simulated provider subjects)
-INSERT INTO operators (service_no, auth_provider, auth_subject, name, squadron_id, qualification_level) VALUES
-('OFF-1001', 'clerk', 'user_joe_bloggs', 'Joe Bloggs', '123vgs', 'examiner'),
-('OFF-1002', 'clerk', 'user_sarah_jenkins', 'Sarah Jenkins', '123vgs', 'instructor'),
-('SGT-2005', 'clerk', 'user_david_miller', 'David Miller', '123vgs', 'operator'),
-('CDT-3042', 'clerk', 'user_emily_clack', 'Emily Clack', '123vgs', 'trainee'),
-('OFF-4001', 'clerk', 'user_john_smith', 'John Smith', '321vgs', 'instructor');
+-- (Using unique simulated Clerk user IDs)
+INSERT INTO operators (service_no, auth_subject, name, squadron_id, qualification_level) VALUES
+('OFF-1001', 'user_joe_bloggs', 'Joe Bloggs', '123vgs', 'examiner'),
+('OFF-1002', 'user_sarah_jenkins', 'Sarah Jenkins', '123vgs', 'instructor'),
+('SGT-2005', 'user_david_miller', 'David Miller', '123vgs', 'operator'),
+('CDT-3042', 'user_emily_clack', 'Emily Clack', '123vgs', 'trainee'),
+('OFF-4001', 'user_john_smith', 'John Smith', '321vgs', 'instructor');
 
 -- 4. POPULATE LAUNCHES
 -- (The launch_id column will auto-increment automatically)

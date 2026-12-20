@@ -30,11 +30,10 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 @dataclass(frozen=True)
 class Principal:
-    provider: str
-    mode: str
     subject: str
     squadron_id: str
     operator_sn: str | None = None
+    bypass_authorization: bool = False
 
 
 def _required_env(name: str) -> str:
@@ -47,68 +46,35 @@ def _required_env(name: str) -> str:
     return value
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=1)
 def _jwks_client(jwks_url: str) -> jwt.PyJWKClient:
     return jwt.PyJWKClient(jwks_url)
 
 
 def _decode_token(token: str, issuer: str, audience: str, jwks_url: str) -> dict[str, Any]:
+    expected_issuer = issuer.rstrip("/")
+    # Reject another issuer's token before the key lookup. Its `kid` is not in
+    # Clerk's JWKS, so the lookup would force a refetch and fail as if the keys
+    # were unavailable. The unverified claim is only ever used to reject.
+    if jwt.decode(token, options={"verify_signature": False}).get("iss") != expected_issuer:
+        raise jwt.InvalidIssuerError("Token issuer is not the configured Clerk issuer")
     signing_key = _jwks_client(jwks_url).get_signing_key_from_jwt(token)
     return jwt.decode(
         token,
         signing_key.key,
         algorithms=["RS256", "RS384", "RS512", "ES256", "ES384", "ES512"],
-        issuer=issuer.rstrip("/"),
+        issuer=expected_issuer,
         audience=audience,
         options={"require": ["exp", "iat", "sub"]},
     )
 
 
-def _provider_configs() -> dict[str, dict[str, str]]:
-    configs: dict[str, dict[str, str]] = {}
-    for provider in ("clerk", "msal"):
-        prefix = provider.upper()
-        issuer = os.getenv(f"{prefix}_ISSUER")
-        audience = os.getenv(f"{prefix}_AUDIENCE")
-        jwks_url = os.getenv(f"{prefix}_JWKS_URL")
-        if issuer and audience and jwks_url:
-            configs[provider] = {
-                "issuer": issuer,
-                "audience": audience,
-                "jwks_url": jwks_url,
-            }
-        elif any((issuer, audience, jwks_url)):
-            missing = [
-                name
-                for name, value in (
-                    (f"{prefix}_ISSUER", issuer),
-                    (f"{prefix}_AUDIENCE", audience),
-                    (f"{prefix}_JWKS_URL", jwks_url),
-                )
-                if not value
-            ]
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=f"Incomplete authentication provider configuration: {', '.join(missing)}",
-            )
-    if not configs:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="No authentication provider is configured",
-        )
-    return configs
-
-
-def _unverified_issuer(token: str) -> str:
-    try:
-        claims = jwt.decode(token, options={"verify_signature": False})
-        return str(claims["iss"])
-    except (jwt.DecodeError, KeyError, TypeError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid bearer token",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from exc
+def _clerk_config() -> dict[str, str]:
+    return {
+        "issuer": _required_env("CLERK_ISSUER"),
+        "audience": _required_env("CLERK_AUDIENCE"),
+        "jwks_url": _required_env("CLERK_JWKS_URL"),
+    }
 
 
 async def get_current_principal(
@@ -123,83 +89,54 @@ async def get_current_principal(
         )
 
     token = credentials.credentials
-    issuer = _unverified_issuer(token)
-    configs = _provider_configs()
-    provider = next(
-        (
-            name
-            for name, config in configs.items()
-            if config["issuer"].rstrip("/") == issuer.rstrip("/")
-        ),
-        None,
-    )
-    if provider is None:
-        logger.warning(
-            "Rejected bearer token: issuer did not match configured providers (token issuer=%s)",
-            issuer,
-        )
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Unknown token issuer",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    config = _clerk_config()
 
     try:
-        claims = _decode_token(token, **configs[provider])
+        claims = _decode_token(token, **config)
     except jwt.ExpiredSignatureError as exc:
-        logger.warning("Rejected expired %s bearer token", provider)
+        logger.warning("Rejected expired bearer token")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Bearer token expired",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
     except jwt.InvalidAudienceError as exc:
-        logger.warning("Rejected %s bearer token: audience mismatch", provider)
+        logger.warning("Rejected bearer token: audience mismatch")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Bearer token audience is invalid",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
     except jwt.InvalidIssuerError as exc:
-        logger.warning("Rejected %s bearer token: issuer mismatch", provider)
+        logger.warning("Rejected bearer token: issuer mismatch")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Bearer token issuer is invalid",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
-    except jwt.PyJWKClientError as exc:
-        logger.exception("Could not retrieve a signing key for %s", provider)
+    except jwt.PyJWKClientConnectionError as exc:
+        logger.exception("Could not retrieve Clerk signing keys")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Authentication signing keys are unavailable",
         ) from exc
     except (jwt.PyJWTError, ValueError, OSError) as exc:
-        logger.warning("Rejected %s bearer token: %s", provider, type(exc).__name__)
+        logger.warning("Rejected bearer token: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired bearer token",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    identity_claim = claims.get("oid") if provider == "msal" else claims.get("sub")
-    if not identity_claim:
+    subject = str(claims.get("sub") or "")
+    if not subject:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authenticated token is missing its provider identity",
+            detail="Authenticated token is missing its subject",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    subject = str(identity_claim)
-    tenant_id = str(claims["tid"]) if provider == "msal" and claims.get("tid") else None
-    if provider == "msal" and tenant_id is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authenticated token is missing its tenant identity",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    operator = await resolve_operator(db, provider, subject, tenant_id)
+    operator = await resolve_operator(db, subject)
     return Principal(
-        provider=provider,
-        mode="individual_operator",
         subject=subject,
         squadron_id=operator.squadron_id,
         operator_sn=operator.service_no,
@@ -214,12 +151,11 @@ async def authorize_winch(
     winch = await db.get(Winch, winch_id)
     if winch is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Winch not found")
-    if principal.provider == "test":
+    if principal.bypass_authorization:
         return winch
-    if principal.mode == "individual_operator":
-        operator = await db.scalar(select(Operator).where(Operator.service_no == principal.operator_sn))
-        if operator is None or operator.squadron_id != winch.squadron_id or winch.squadron_id != principal.squadron_id:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator is not authorized for this winch")
+    operator = await db.scalar(select(Operator).where(Operator.service_no == principal.operator_sn))
+    if operator is None or operator.squadron_id != winch.squadron_id or winch.squadron_id != principal.squadron_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator is not authorized for this winch")
     return winch
 
 
@@ -231,9 +167,9 @@ async def authorize_operator(
     operator = await db.scalar(select(Operator).where(Operator.service_no == operator_sn))
     if operator is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Operator not found")
-    if principal.provider == "test":
+    if principal.bypass_authorization:
         return operator
-    if principal.mode == "individual_operator" and operator.service_no != principal.operator_sn:
+    if operator.service_no != principal.operator_sn:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator does not match the authenticated user")
     if operator.squadron_id != principal.squadron_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator is outside your authorized squadron")
@@ -241,7 +177,7 @@ async def authorize_operator(
 
 
 def authorize_squadron(principal: Principal, squadron_id: str) -> None:
-    if principal.provider == "test":
+    if principal.bypass_authorization:
         return
     if squadron_id != principal.squadron_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Squadron is not authorized")

@@ -49,12 +49,12 @@ If you prefer to run the components manually, follow these instructions.
 Both the frontend and backend require environment variables to function correctly.
 
 **Frontend Configuration:**
-Copy the template and configure your Azure credentials (if applicable).
+Copy the template and set your Clerk keys.
 ```bash
 cd vikingwinch-frontend
 cp .env.example .env
 ```
-Ensure `VITE_AZURE_CLIENT_ID` and `VITE_AZURE_TENANT_ID` are set.
+Ensure `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `VITE_CLERK_JWT_TEMPLATE` are set (see `docs/authentication.md` §8).
 
 **Backend Configuration:**
 Create a `.env` file in the `backend/` directory:
