@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from auth import Principal, authorize_operator, authorize_winch, get_current_principal
+from auth import Principal, authorize_launch_operator, authorize_winch, get_current_principal
 from database.session import get_db
 from domain.day_log import repository as day_log_repo
 from domain.launch import repository as launch_repo
@@ -31,7 +31,7 @@ async def create_launch(
     today = datetime.now(timezone.utc).date()
     try:
         winch = await authorize_winch(db, principal, payload.winch_id)
-        operator = await authorize_operator(db, principal, payload.operator_sn)
+        operator = await authorize_launch_operator(db, principal, payload.operator_sn, payload.winch_id, today)
         if payload.squadron_id != winch.squadron_id or operator.squadron_id != winch.squadron_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -101,7 +101,7 @@ async def create_launch_correction(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Missing squadron_id or operator_sn for launch correction",
             )
-        operator = await authorize_operator(db, principal, operator_sn)
+        operator = await authorize_launch_operator(db, principal, operator_sn, payload.winch_id, today)
         if squadron_id != winch.squadron_id or operator.squadron_id != winch.squadron_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
