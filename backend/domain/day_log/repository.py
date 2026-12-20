@@ -114,3 +114,27 @@ async def get_di_for_day(db: AsyncSession, winch_id: int, day: date) -> Day_Log 
     )
     result = await db.execute(stmt)
     return result.scalars().first()
+
+
+async def get_current_sign_on_for_day(db: AsyncSession, winch_id: int, day: date) -> Day_Log | None:
+    """The latest sign-on to the winch on `day`, by any operator.
+
+    Each sign-on takes the winch over: it replaces the previous operator and
+    trainee, whoever signed on before.
+    """
+    start_of_day = datetime.combine(day, time.min)
+    start_of_next_day = start_of_day + timedelta(days=1)
+
+    stmt = (
+        select(Day_Log)
+        .where(
+            Day_Log.winch_id == winch_id,
+            Day_Log.type == "sign_on",
+            Day_Log.timestamp >= start_of_day,
+            Day_Log.timestamp < start_of_next_day,
+        )
+        .order_by(Day_Log.timestamp.desc(), Day_Log.id.desc())
+        .limit(1)
+    )
+    result = await db.execute(stmt)
+    return result.scalars().first()

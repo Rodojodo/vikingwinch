@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import logging
 from dataclasses import dataclass
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from domain.day_log import repository as day_log_repo
 from domain.operator.model import Operator
 from domain.operator.identity import resolve_operator
 from domain.winch.model import Winch
@@ -170,6 +172,38 @@ async def authorize_operator(
     if principal.bypass_authorization:
         return operator
     if operator.service_no != principal.operator_sn:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator does not match the authenticated user")
+    if operator.squadron_id != principal.squadron_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator is outside your authorized squadron")
+    return operator
+
+
+async def authorize_launch_operator(
+    db: AsyncSession,
+    principal: Principal,
+    operator_sn: str,
+    winch_id: int,
+    day: date,
+) -> Operator:
+    """Authorize the operator a launch is recorded under.
+
+    The latest sign-on to the winch on `day` decides: only the operator who
+    made it may record launches, under their own number or that sign-on's
+    trainee. Anyone it replaced, operator or trainee, is refused. Before
+    anyone signs on (drum corrections are entered at the inspection), the
+    signed-in operator may record under their own number only.
+    """
+    if principal.bypass_authorization:
+        return await authorize_operator(db, principal, operator_sn)
+    sign_on = await day_log_repo.get_current_sign_on_for_day(db, winch_id, day)
+    if sign_on is not None and sign_on.operator_sn != principal.operator_sn:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Another operator has signed on to this winch")
+    if operator_sn == principal.operator_sn:
+        return await authorize_operator(db, principal, operator_sn)
+    operator = await db.scalar(select(Operator).where(Operator.service_no == operator_sn))
+    if operator is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Operator not found")
+    if sign_on is None or operator_sn != sign_on.trainee:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator does not match the authenticated user")
     if operator.squadron_id != principal.squadron_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator is outside your authorized squadron")
