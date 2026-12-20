@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LaunchPanel from './LaunchPanel.tsx';
 import type { DerivedWinchState } from '../types';
+import { ApiError } from '../../../core/http/fetchClient';
 
 let mockDerived: DerivedWinchState = {
     leftTotal: 0,
@@ -15,6 +16,8 @@ let mockDerived: DerivedWinchState = {
     rightLastRecord: undefined,
 };
 
+let mockPendingDrums = { left: false, right: false };
+
 const mockExecuteLaunch = vi.fn().mockResolvedValue(undefined);
 const mockUndoLaunch = vi.fn().mockResolvedValue(undefined);
 
@@ -24,6 +27,7 @@ vi.mock('../../../app/hooks/useSessionIdentity.ts', () => ({
 vi.mock('../hooks/useLaunchOps.ts', () => ({
     useLaunchOps: () => ({
         derived: mockDerived,
+        pendingDrums: mockPendingDrums,
         leftHistory: [],
         rightHistory: [],
         executeLaunch: mockExecuteLaunch,
@@ -52,6 +56,7 @@ describe('LaunchPanel', () => {
             leftLastRecord: undefined,
             rightLastRecord: undefined,
         };
+        mockPendingDrums = { left: false, right: false };
         mockExecuteLaunch.mockResolvedValue(undefined);
         mockUndoLaunch.mockResolvedValue(undefined);
     });
@@ -294,5 +299,44 @@ describe('LaunchPanel', () => {
     it('handles checkRecent correctly when both rightLast and leftLast are missing', () => {
         render(<LaunchPanel />);
         expect(screen.getByTestId('winch-sticker')).toHaveAttribute('data-recent', 'false');
+    });
+
+    it('disables a drum while its launch is pending and leaves the other drum enabled', () => {
+        mockPendingDrums = { left: true, right: false };
+        render(<LaunchPanel />);
+
+        expect(screen.getByText('Left Drum').closest('button')).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Burn Left/i })).toBeDisabled();
+        expect(screen.getByText('Right Drum').closest('button')).toBeEnabled();
+        expect(screen.getByRole('button', { name: /Burn Right/i })).toBeEnabled();
+    });
+
+    it('shows a rejected launch (409) as a notice instead of logging an error', async () => {
+        vi.useRealTimers();
+        const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        mockExecuteLaunch.mockRejectedValue(
+            new ApiError(409, 'The left drum is already ahead. Launch the right drum next.'),
+        );
+        render(<LaunchPanel />);
+
+        fireEvent.click(screen.getByText('Left Drum').closest('button')!);
+
+        expect(await screen.findByText('The left drum is already ahead. Launch the right drum next.')).toBeInTheDocument();
+        expect(consoleSpy).not.toHaveBeenCalled();
+        consoleSpy.mockRestore();
+    });
+
+    it('lets the operator dismiss the rejected-launch notice', async () => {
+        vi.useRealTimers();
+        mockExecuteLaunch.mockRejectedValue(
+            new ApiError(409, 'The left drum is already ahead. Launch the right drum next.'),
+        );
+        render(<LaunchPanel />);
+        fireEvent.click(screen.getByRole('button', { name: /Burn Left/i }));
+        await screen.findByText('The left drum is already ahead. Launch the right drum next.');
+
+        fireEvent.click(screen.getByRole('button', { name: /close/i }));
+
+        expect(screen.queryByText('The left drum is already ahead. Launch the right drum next.')).not.toBeInTheDocument();
     });
 });

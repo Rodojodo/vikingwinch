@@ -5,6 +5,7 @@ import {useEffect, useRef, useState} from 'react';
 import {WinchDetailsSticker} from './WinchDetailsSticker.tsx';
 import {useLaunchOps} from '../hooks/useLaunchOps.ts';
 import {useSessionIdentity} from '../../../app/hooks/useSessionIdentity.ts';
+import {ApiError} from '../../../core/http/fetchClient.ts';
 import './LaunchPanel.css';
 import {DrumControl} from "./DrumControl.tsx";
 import {
@@ -44,10 +45,9 @@ export const LaunchPanel = ({
     cableCheckCompleted = true,
     onSignCableCheck = async () => undefined,
 }: LaunchPanelProps) => {
-    const {derived, executeLaunch, undoLaunch} = useLaunchOps();
+    const {derived, pendingDrums, executeLaunch, undoLaunch} = useLaunchOps();
     const {squadronId, winchId} = useSessionIdentity();
-    const isLoading = false;
-    const error = null;
+    const [launchNotice, setLaunchNotice] = useState<string | null>(null);
     
     const { leftTotal, rightTotal, leftLaunches, rightLaunches, leftLast, rightLast } = derived;
 
@@ -118,14 +118,24 @@ export const LaunchPanel = ({
     const leftUsed = (leftTotal > rightTotal) || (isActuallyEqual && isResetting);
     const rightUsed = (rightTotal > leftTotal) || (isActuallyEqual && isResetting);
 
-    const handleLaunchLeft = () => executeLaunch('left').catch(console.error);
-    const handleLaunchRight = () => executeLaunch('right').catch(console.error);
+    // A 409 means the server refused the launch because that drum is already
+    // ahead (e.g. a repeat tap, or another device recorded a launch).
+    const handleLaunchError = (err: unknown) => {
+        if (err instanceof ApiError && err.status === 409) {
+            setLaunchNotice(err.message);
+            return;
+        }
+        console.error(err);
+    };
+
+    const handleLaunchLeft = () => executeLaunch('left').catch(handleLaunchError);
+    const handleLaunchRight = () => executeLaunch('right').catch(handleLaunchError);
     
     const handleUndoLeft = () => undoLaunch('left').catch(console.error);
     const handleUndoRight = () => undoLaunch('right').catch(console.error);
 
-    const handleBurnLeft = () => executeLaunch('left', true).catch(console.error);
-    const handleBurnRight = () => executeLaunch('right', true).catch(console.error);
+    const handleBurnLeft = () => executeLaunch('left', true).catch(handleLaunchError);
+    const handleBurnRight = () => executeLaunch('right', true).catch(handleLaunchError);
 
     const handleSignCableCheck = async () => {
         setIsSigningCableCheck(true);
@@ -153,10 +163,10 @@ export const LaunchPanel = ({
                 />
             </Box>
 
-            {error && (
-                <Typography color="error" variant="body2" sx={{ textAlign: 'center', mb: 2 }}>
-                    {error}
-                </Typography>
+            {launchNotice && (
+                <Alert severity="warning" onClose={() => setLaunchNotice(null)} sx={{ width: '100%' }}>
+                    {launchNotice}
+                </Alert>
             )}
             
             {!cableCheckCompleted ? (
@@ -184,7 +194,7 @@ export const LaunchPanel = ({
                         drumType="left"
                         launches={leftLaunches}
                         lastLaunch={leftLast}
-                        isLoading={isLoading}
+                        isLoading={pendingDrums.left}
                         isUsed={leftUsed}
                         isResetting={isResetting}
                         currentAnim={currentAnim}
@@ -196,7 +206,7 @@ export const LaunchPanel = ({
                         drumType="right"
                         launches={rightLaunches}
                         lastLaunch={rightLast}
-                        isLoading={isLoading}
+                        isLoading={pendingDrums.right}
                         isUsed={rightUsed}
                         isResetting={isResetting}
                         currentAnim={currentAnim}

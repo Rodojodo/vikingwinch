@@ -8,6 +8,16 @@ export function setApiTokenProvider(provider: ApiTokenProvider | null): void {
     apiTokenProvider = provider;
 }
 
+export class ApiError extends Error {
+    readonly status: number;
+
+    constructor(status: number, message: string) {
+        super(message);
+        this.name = 'ApiError';
+        this.status = status;
+    }
+}
+
 export async function handleApiError(response: Response): Promise<void> {
     if (!response.ok) {
         const contentType = response.headers.get("content-type");
@@ -25,7 +35,7 @@ export async function handleApiError(response: Response): Promise<void> {
             }
         }
 
-        throw new Error(errorMessage);
+        throw new ApiError(response.status, errorMessage);
     }
 }
 

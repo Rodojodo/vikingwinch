@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useReducer } from 'react';
+import React, { useCallback, useMemo, useReducer, useRef, useState } from 'react';
 import type { DrumPosition } from '../../../core/types';
 import type { DerivedWinchState, LaunchPayload, LaunchRecord, LaunchResponse } from '../types';
 import { initialLaunchState, launchReducer } from '../state/launchReducer';
@@ -20,6 +20,15 @@ export const LaunchOpsProvider: React.FC<LaunchOpsProviderProps> = ({
 }) => {
     const [state, dispatch] = useReducer(launchReducer, initialLaunchState);
     const { winchId, operatorSn, squadronId } = useSessionIdentity();
+    // The ref is the guard: it is set synchronously, so it catches taps that
+    // land before React re-renders. The state mirrors it to disable the buttons.
+    const inFlightRef = useRef<Record<DrumPosition, boolean>>({ left: false, right: false });
+    const [pendingDrums, setPendingDrums] = useState<Record<DrumPosition, boolean>>({ left: false, right: false });
+
+    const setInFlight = useCallback((drum: DrumPosition, value: boolean) => {
+        inFlightRef.current = { ...inFlightRef.current, [drum]: value };
+        setPendingDrums(inFlightRef.current);
+    }, []);
 
     const derived = useMemo<DerivedWinchState>(() => {
         const leftTotal = state.leftHistory.length;
@@ -66,10 +75,16 @@ export const LaunchOpsProvider: React.FC<LaunchOpsProviderProps> = ({
             drum,
             is_burn: burn,
         };
-        const response = await postLaunchToDb(payload);
-        const record = toLaunchRecord(response);
-        dispatch({ type: 'RECORD_LAUNCH', payload: { drum, record } });
-    }, [winchId, operatorSn, squadronId, activeLauncherSn]);
+        if (inFlightRef.current[drum]) return;
+        setInFlight(drum, true);
+        try {
+            const response = await postLaunchToDb(payload);
+            const record = toLaunchRecord(response);
+            dispatch({ type: 'RECORD_LAUNCH', payload: { drum, record } });
+        } finally {
+            setInFlight(drum, false);
+        }
+    }, [winchId, operatorSn, squadronId, activeLauncherSn, setInFlight]);
 
     const undoLaunch = useCallback(async (drum: DrumPosition) => {
         const record = drum === 'left' ? derived.leftLastRecord : derived.rightLastRecord;
@@ -100,6 +115,7 @@ export const LaunchOpsProvider: React.FC<LaunchOpsProviderProps> = ({
                 leftHistory: state.leftHistory,
                 rightHistory: state.rightHistory,
                 derived,
+                pendingDrums,
                 executeLaunch,
                 undoLaunch,
                 hydrateHistory,

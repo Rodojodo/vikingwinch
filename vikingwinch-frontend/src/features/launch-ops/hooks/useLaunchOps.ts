@@ -6,6 +6,8 @@ export interface LaunchOpsContextType {
     leftHistory: LaunchRecord[];
     rightHistory: LaunchRecord[];
     derived: DerivedWinchState;
+    /** Drums with a launch request in flight; their controls should be disabled. */
+    pendingDrums: Record<DrumPosition, boolean>;
     executeLaunch: (drum: DrumPosition, burn?: boolean, traineeSnOverride?: string | null) => Promise<void>;
     undoLaunch: (drum: DrumPosition) => Promise<void>;
     hydrateHistory: (launches: LaunchResponse[]) => void;
