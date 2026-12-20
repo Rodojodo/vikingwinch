@@ -6,8 +6,11 @@ WAITED=0
 
 cd "$REPO_ROOT" || exit 1
 
-echo "Starting database and backend containers..."
-docker compose up -d --remove-orphans
+# Only MySQL runs in Docker: the API runs locally under uvicorn below, so the
+# backend container must not hold port 8000.
+echo "Starting database container..."
+docker compose stop backend 2>/dev/null
+docker compose up -d --remove-orphans db
 
 echo "Waiting for MySQL to accept connections..."
 while [ $WAITED -lt $MAX_WAIT ]; do
@@ -33,12 +36,12 @@ echo "Starting Backend API in the background..."
 cd backend || exit 1
 uv run uvicorn main:app &
 BACKEND_PID=$!
+# Stop the API when this script exits (including Ctrl+C), so it does not keep
+# holding port 8000. This must be set before the foreground Vite server starts.
+trap 'kill $BACKEND_PID 2>/dev/null' EXIT
 cd ..
 
 echo "Backend ready at http://localhost:8000/docs"
 echo "Starting Vite dev server (foreground)..."
 cd vikingwinch-frontend || exit 1
 npm run dev
-
-# Cleanup when script is terminated
-trap 'kill $BACKEND_PID' EXIT
