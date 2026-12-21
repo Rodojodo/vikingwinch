@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { apiFetch, handleApiError, API_BASE_URL, setApiTokenProvider } from './fetchClient';
+import { apiFetch, ApiError, handleApiError, API_BASE_URL, setApiTokenProvider } from './fetchClient';
 
 describe('fetchClient', () => {
     const originalFetch = globalThis.fetch;
@@ -31,6 +31,18 @@ describe('fetchClient', () => {
             });
 
             await expect(handleApiError(response)).rejects.toThrow('Custom error detail');
+        });
+
+        it('throws an ApiError carrying the HTTP status', async () => {
+            const response = new Response(JSON.stringify({ detail: 'The left drum is already ahead.' }), {
+                status: 409,
+                headers: { 'content-type': 'application/json' },
+            });
+
+            const error = await handleApiError(response).catch((e: unknown) => e);
+
+            expect(error).toBeInstanceOf(ApiError);
+            expect(error).toMatchObject({ status: 409, message: 'The left drum is already ahead.' });
         });
 
         it('falls back to default HTTP error when json does not have detail', async () => {

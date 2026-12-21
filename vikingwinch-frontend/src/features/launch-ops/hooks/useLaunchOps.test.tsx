@@ -27,6 +27,8 @@ const ConsumerComponent = () => {
             <span data-testid="left-launches">{context.derived.leftLaunches}</span>
             <span data-testid="right-launches">{context.derived.rightLaunches}</span>
             <span data-testid="last-drum">{context.derived.lastDrum ?? 'none'}</span>
+            <span data-testid="pending-left">{String(context.pendingDrums.left)}</span>
+            <span data-testid="pending-right">{String(context.pendingDrums.right)}</span>
         </div>
     );
 };
@@ -47,6 +49,27 @@ const renderWithProviders = (winchId: number | null = 1, operatorSn: string = 'O
             </LaunchOpsProvider>
         </SessionIdentityProvider>
     );
+};
+
+const launchResponse = (launchId: number, drum: 'left' | 'right'): LaunchResponse => ({
+    launch_id: launchId,
+    launch_number: launchId,
+    timestamp: '2026-09-16T10:00:00Z',
+    drum,
+    operator_sn: 'OP-1234',
+    squadron_id: '621 VGS',
+    winch_id: 1,
+    remarks: null,
+});
+
+const deferred = <T,>() => {
+    let resolve!: (value: T) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+    });
+    return {promise, resolve, reject};
 };
 
 describe('useLaunchOps', () => {
@@ -325,5 +348,73 @@ describe('useLaunchOps', () => {
         });
 
         expect(getOpsContext().leftHistory[0].remark).toBe('Glider aborted on ground');
+    });
+
+    it('sends one request per drum while a launch on that drum is pending', async () => {
+        const pending = deferred<LaunchResponse>();
+        vi.mocked(postLaunchToDb).mockReturnValue(pending.promise);
+        renderWithProviders();
+
+        let calls: Promise<void>[] = [];
+        act(() => {
+            const ops = getOpsContext();
+            // Taps that land before React re-renders all see the same context.
+            calls = [ops.executeLaunch('left'), ops.executeLaunch('left'), ops.executeLaunch('left', true)];
+        });
+
+        expect(postLaunchToDb).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('pending-left')).toHaveTextContent('true');
+
+        await act(async () => {
+            pending.resolve(launchResponse(10, 'left'));
+            await Promise.all(calls);
+        });
+
+        expect(screen.getByTestId('pending-left')).toHaveTextContent('false');
+        expect(screen.getByTestId('left-total')).toHaveTextContent('1');
+    });
+
+    it('lets the other drum launch while one drum is pending', async () => {
+        const leftPending = deferred<LaunchResponse>();
+        vi.mocked(postLaunchToDb)
+            .mockReturnValueOnce(leftPending.promise)
+            .mockResolvedValueOnce(launchResponse(11, 'right'));
+        renderWithProviders();
+
+        let leftCall: Promise<void> = Promise.resolve();
+        act(() => {
+            leftCall = getOpsContext().executeLaunch('left');
+        });
+        await act(async () => {
+            await getOpsContext().executeLaunch('right');
+        });
+
+        expect(postLaunchToDb).toHaveBeenCalledTimes(2);
+        expect(screen.getByTestId('pending-left')).toHaveTextContent('true');
+        expect(screen.getByTestId('pending-right')).toHaveTextContent('false');
+
+        await act(async () => {
+            leftPending.resolve(launchResponse(10, 'left'));
+            await leftCall;
+        });
+    });
+
+    it('accepts a new launch on a drum after its previous launch failed', async () => {
+        vi.mocked(postLaunchToDb)
+            .mockRejectedValueOnce(new Error('Network down'))
+            .mockResolvedValueOnce(launchResponse(12, 'left'));
+        renderWithProviders();
+
+        await act(async () => {
+            await expect(getOpsContext().executeLaunch('left')).rejects.toThrow('Network down');
+        });
+        expect(screen.getByTestId('pending-left')).toHaveTextContent('false');
+
+        await act(async () => {
+            await getOpsContext().executeLaunch('left');
+        });
+
+        expect(postLaunchToDb).toHaveBeenCalledTimes(2);
+        expect(screen.getByTestId('left-total')).toHaveTextContent('1');
     });
 });
