@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 import logging
-from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -11,14 +10,14 @@ import jwt
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from domain.day_log import repository as day_log_repo
-from domain.operator.model import Operator
-from domain.operator.identity import resolve_operator
-from domain.winch.model import Winch
-from database.session import get_db
+from core.principal import Principal
+from dependencies import get_operator_service
+from domain.auth.service import AuthorizationService
+from domain.operator.entities import Operator
+from domain.operator.service import OperatorService
+from domain.repositories import Repos
+from domain.winch.entities import Winch
 
 
 logger = logging.getLogger(__name__)
@@ -28,14 +27,6 @@ logger = logging.getLogger(__name__)
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 bearer_scheme = HTTPBearer(auto_error=False)
-
-
-@dataclass(frozen=True)
-class Principal:
-    subject: str
-    squadron_id: str
-    operator_sn: str | None = None
-    bypass_authorization: bool = False
 
 
 def _required_env(name: str) -> str:
@@ -81,7 +72,7 @@ def _clerk_config() -> dict[str, str]:
 
 async def get_current_principal(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    db: AsyncSession = Depends(get_db),
+    operators: OperatorService = Depends(get_operator_service),
 ) -> Principal:
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
@@ -137,7 +128,7 @@ async def get_current_principal(
             detail="Authenticated token is missing its subject",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    operator = await resolve_operator(db, subject)
+    operator = await operators.resolve(subject)
     return Principal(
         subject=subject,
         squadron_id=operator.squadron_id,
@@ -145,86 +136,25 @@ async def get_current_principal(
     )
 
 
-async def authorize_winch(
-    db: AsyncSession,
-    principal: Principal,
-    winch_id: int,
-) -> Winch:
-    winch = await db.get(Winch, winch_id)
-    if winch is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Winch not found")
-    if principal.bypass_authorization:
-        return winch
-    operator = await db.scalar(select(Operator).where(Operator.service_no == principal.operator_sn))
-    if operator is None or operator.squadron_id != winch.squadron_id or winch.squadron_id != principal.squadron_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator is not authorized for this winch")
-    return winch
+# For routers that do not call a service yet (#150).
+_authz = AuthorizationService()
 
 
-async def authorize_operator(
-    db: AsyncSession,
-    principal: Principal,
-    operator_sn: str,
-) -> Operator:
-    operator = await db.scalar(select(Operator).where(Operator.service_no == operator_sn))
-    if operator is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Operator not found")
-    if principal.bypass_authorization:
-        return operator
-    if operator.service_no != principal.operator_sn:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator does not match the authenticated user")
-    if operator.squadron_id != principal.squadron_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator is outside your authorized squadron")
-    return operator
+async def authorize_winch(db, principal: Principal, winch_id: int) -> Winch:
+    return await _authz.winch(Repos(db), principal, winch_id)
 
 
-async def authorize_launch_operator(
-    db: AsyncSession,
-    principal: Principal,
-    operator_sn: str,
-    winch_id: int,
-    day: date,
-) -> Operator:
-    """Authorize the operator a launch is recorded under.
+async def authorize_operator(db, principal: Principal, operator_sn: str) -> Operator:
+    return await _authz.operator(Repos(db), principal, operator_sn)
 
-    The latest sign-on to the winch on `day` decides: only the operator who
-    made it may record launches, under their own number or that sign-on's
-    trainee. Anyone it replaced, operator or trainee, is refused. Before
-    anyone signs on (drum corrections are entered at the inspection), the
-    signed-in operator may record under their own number only.
-    """
-    if principal.bypass_authorization:
-        return await authorize_operator(db, principal, operator_sn)
-    sign_on = await day_log_repo.get_current_sign_on_for_day(db, winch_id, day)
-    if sign_on is not None and sign_on.operator_sn != principal.operator_sn:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Another operator has signed on to this winch")
-    if operator_sn == principal.operator_sn:
-        return await authorize_operator(db, principal, operator_sn)
-    operator = await db.scalar(select(Operator).where(Operator.service_no == operator_sn))
-    if operator is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Operator not found")
-    if sign_on is None or operator_sn != sign_on.trainee:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator does not match the authenticated user")
-    if operator.squadron_id != principal.squadron_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operator is outside your authorized squadron")
-    return operator
+
+async def authorize_launch_operator(db, principal: Principal, operator_sn: str, winch_id: int, day: date) -> Operator:
+    return await _authz.launch_operator(Repos(db), principal, operator_sn, winch_id, day)
 
 
 def authorize_squadron(principal: Principal, squadron_id: str) -> None:
-    if principal.bypass_authorization:
-        return
-    if squadron_id != principal.squadron_id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Squadron is not authorized")
+    _authz.require_squadron(principal, squadron_id)
 
 
 def authorize_admin(principal: Principal) -> None:
-    configured_admins = {
-        service_no.strip()
-        for service_no in os.getenv("ADMIN_OPERATOR_SERVICE_NOS", "").split(",")
-        if service_no.strip()
-    }
-    if principal.operator_sn not in configured_admins:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Administrator access is required",
-        )
+    _authz.require_admin(principal)

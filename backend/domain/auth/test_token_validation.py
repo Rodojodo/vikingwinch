@@ -16,7 +16,7 @@ ISSUER = "https://clerk.vikingwinch.test"
 AUDIENCE = "vikingwinch_api"
 SIGNING_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-DB = object()
+OPERATORS = SimpleNamespace(resolve=None)
 CLERK_KID = "clerk-key"
 CLERK_JWKS = {"keys": [{
     **json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(SIGNING_KEY.public_key())),
@@ -38,7 +38,7 @@ def resolver(monkeypatch):
     monkeypatch.setenv("CLERK_JWKS_URL", f"{ISSUER}/.well-known/jwks.json")
     monkeypatch.setattr(auth, "_jwks_client", lambda url: _StubJWKS())
     mock = AsyncMock(return_value=SimpleNamespace(service_no="SGT-2005", squadron_id="123 VGS"))
-    monkeypatch.setattr(auth, "resolve_operator", mock)
+    monkeypatch.setattr(OPERATORS, "resolve", mock)
     return mock
 
 
@@ -65,7 +65,7 @@ def _token(key=SIGNING_KEY, algorithm="RS256", kid=None, **overrides) -> str:
 
 async def _authenticate(token):
     return await get_current_principal(
-        credentials=HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), db=DB)
+        credentials=HTTPAuthorizationCredentials(scheme="Bearer", credentials=token), operators=OPERATORS)
 
 
 async def _rejection(token) -> HTTPException:
@@ -83,13 +83,13 @@ async def test_valid_clerk_token_resolves_operator(resolver):
     assert principal.operator_sn == "SGT-2005"
     assert principal == Principal(subject="user_123", squadron_id="123 VGS", operator_sn="SGT-2005")
     assert principal.bypass_authorization is False
-    resolver.assert_awaited_once_with(DB, "user_123")
+    resolver.assert_awaited_once_with("user_123")
 
 
 @pytest.mark.asyncio
 async def test_missing_credentials_rejected(resolver):
     with pytest.raises(HTTPException) as error:
-        await get_current_principal(credentials=None, db=DB)
+        await get_current_principal(credentials=None, operators=OPERATORS)
 
     assert error.value.status_code == 401
     assert error.value.detail == "Bearer token required"

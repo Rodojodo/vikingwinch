@@ -1,8 +1,10 @@
 from datetime import date, datetime, timezone
 import pytest
 
+from domain.day_log.entities import DayLog
 from domain.day_log.model import Day_Log
 from domain.day_log.repository import (
+    DayLogRepository,
     get_day_log_from_date,
     has_di_for_day,
     has_cable_check_for_day,
@@ -197,3 +199,26 @@ async def test_get_di_for_day(db_session):
 
     none_di = await get_di_for_day(db_session, 1, date(2026, 6, 7))
     assert none_di is None
+
+
+@pytest.mark.asyncio
+async def test_current_sign_on_is_the_latest_one_for_that_winch_and_day(db_session):
+    morning, noon = datetime(2026, 6, 6, 9, 0, 0), datetime(2026, 6, 6, 12, 0, 0)
+    db_session.add_all([
+        # Two at the same moment: the later entry wins.
+        make_day_log(id=1, operator_sn="OP-1", timestamp=noon),
+        make_day_log(id=2, operator_sn="OP-2", timestamp=noon, trainee="TRN-1", hours=None),
+        make_day_log(id=3, operator_sn="OP-3", timestamp=morning),
+        make_day_log(id=4, operator_sn="OP-4", timestamp=datetime(2026, 6, 6, 15, 0, 0), type="cable_check"),
+        make_day_log(id=5, operator_sn="OP-5", timestamp=datetime(2026, 6, 6, 15, 0, 0), winch_id=2),
+        make_day_log(id=6, operator_sn="OP-6", timestamp=datetime(2026, 6, 7, 0, 0, 0)),
+        make_day_log(id=7, operator_sn="OP-7", timestamp=datetime(2026, 6, 5, 23, 59, 59)),
+    ])
+    await db_session.commit()
+    day_logs = DayLogRepository(db_session)
+
+    assert await day_logs.current_sign_on(1, date(2026, 6, 6)) == DayLog(
+        id=2, squadron_id="123 VGS", winch_id=1, type="sign_on", timestamp=noon,
+        operator_sn="OP-2", trainee="TRN-1", hours=None,
+    )
+    assert await day_logs.current_sign_on(3, date(2026, 6, 6)) is None

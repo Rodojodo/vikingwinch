@@ -32,6 +32,7 @@ forbidden_modules =
     domain.*.service
     domain.*.repository
     domain.*.model
+    domain.repositories
     database
     sqlalchemy
 allowed_imports =
@@ -72,6 +73,7 @@ type = forbidden
 allow_indirect_imports = True
 source_modules =
     domain.*.service
+    domain.*.entities
     domain.operator.identity
     core
 forbidden_modules =
@@ -81,10 +83,6 @@ forbidden_modules =
     starlette
     sqlalchemy
 ignored_imports =
-    domain.operator.identity -> domain.operator.model
-    domain.operator.identity -> domain.squadron.model
-    domain.operator.identity -> fastapi
-    domain.operator.identity -> sqlalchemy
     domain.reset.service -> domain.day_log.model
     domain.reset.service -> domain.launch.model
     domain.reset.service -> sqlalchemy
@@ -101,6 +99,7 @@ forbidden_modules =
     domain.*.repository
     domain.*.model
     domain.*.schema
+    domain.repositories
     fastapi
     starlette
 allowed_imports =

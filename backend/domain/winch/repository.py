@@ -2,14 +2,27 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from domain.day_log.model import Day_Log
-from domain.winch.model import Winch
+from domain.winch import model
+from domain.winch.entities import Winch
 from domain.squadron.repository import squadron_exists
 
 
-async def get_winch_from_id(db: AsyncSession, id: str):
-    stmt = select(Winch).where(Winch.id == id)
-    result = await db.execute(stmt)
-    winch = result.scalar_one_or_none()
+class WinchRepository:
+    def __init__(self, session: AsyncSession):
+        self._session = session
+
+    async def get(self, winch_id: int) -> Winch | None:
+        row = await self._session.get(model.Winch, winch_id)
+        return row and row.to_entity(Winch)
+
+    async def lock(self, winch_id: int) -> Winch | None:
+        """Like get, but holds the row until the transaction ends. Others locking it wait."""
+        row = await self._session.get(model.Winch, winch_id, with_for_update=True)
+        return row and row.to_entity(Winch)
+
+
+async def get_winch_from_id(db: AsyncSession, id: int):
+    winch = await WinchRepository(db).get(id)
     if winch is None:
         raise ValueError("Winch not found")
     return winch
@@ -19,7 +32,7 @@ async def get_winches_from_sqn(db: AsyncSession, squadron: str):
     valid_squadron = await squadron_exists(db, squadron)
     if valid_squadron is False:
         raise ValueError("Squadron not found")
-    stmt = select(Winch).where(Winch.squadron_id == squadron)
+    stmt = select(model.Winch).where(model.Winch.squadron_id == squadron)
     result = await db.execute(stmt)
     winchs = result.scalars().all()
     if len(winchs) == 0:

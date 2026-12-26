@@ -1,0 +1,16 @@
+"""Builds the services for FastAPI. Tests override get_transaction_runner."""
+from fastapi import Depends
+
+from database.session import SessionLocal
+from database.transaction import TransactionRunner
+from domain.operator.identity import fetch_clerk_operator
+from domain.operator.service import OperatorService
+from domain.repositories import Repos
+
+
+def get_transaction_runner() -> TransactionRunner[Repos]:
+    return TransactionRunner(SessionLocal, Repos)
+
+
+def get_operator_service(tx: TransactionRunner[Repos] = Depends(get_transaction_runner)) -> OperatorService:
+    return OperatorService(tx, fetch_clerk_operator)
