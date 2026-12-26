@@ -1,12 +1,11 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Depends, status
 
-from auth import Principal, authorize_operator, authorize_winch, get_current_principal
-from database.session import get_db
-from domain.day_log import repository as day_log_repo
+from auth import Principal, get_current_principal
+from dependencies import get_day_log_service
 from domain.day_log.schema import DayLogRead, WinchHoursResponse, DayLogCreate
+from domain.day_log.service import DayLogService
 
 router = APIRouter(prefix="/winch/{winch_id}", tags=["day-log"], dependencies=[Depends(get_current_principal)])
 
@@ -15,49 +14,26 @@ router = APIRouter(prefix="/winch/{winch_id}", tags=["day-log"], dependencies=[D
 async def create_day_log(
     winch_id: int,
     payload: DayLogCreate,
-    db: AsyncSession = Depends(get_db),
+    day_logs: DayLogService = Depends(get_day_log_service),
     principal: Principal = Depends(get_current_principal),
 ):
-    try:
-        winch = await authorize_winch(db, principal, winch_id)
-        operator = await authorize_operator(db, principal, payload.operator_sn)
-        if payload.squadron_id != winch.squadron_id or operator.squadron_id != winch.squadron_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Day-log squadron and operator must match the authorized winch",
-            )
-        log = await day_log_repo.add_day_log(db, winch_id, payload)
-        await db.commit()
-    except Exception:
-        await db.rollback()
-        raise
-    return log
+    return await day_logs.create(principal, winch_id, payload)
 
 
 @router.get("/day_log", response_model=list[DayLogRead])
 async def get_day_log(
     winch_id: int,
     day: date,
-    db: AsyncSession = Depends(get_db),
+    day_logs: DayLogService = Depends(get_day_log_service),
     principal: Principal = Depends(get_current_principal),
 ):
-    await authorize_winch(db, principal, winch_id)
-    """All day-log entries for a winch on a given date (?day=YYYY-MM-DD)."""
-    return await day_log_repo.get_day_log_from_date(db, winch_id, day)
+    return await day_logs.list_for_day(principal, winch_id, day)
 
 
 @router.get("/hours", response_model=WinchHoursResponse)
 async def get_winch_hours(
     winch_id: int,
-    db: AsyncSession = Depends(get_db),
+    day_logs: DayLogService = Depends(get_day_log_service),
     principal: Principal = Depends(get_current_principal),
 ):
-    await authorize_winch(db, principal, winch_id)
-    """Most recent hours reading for a winch."""
-    hours = await day_log_repo.get_winch_hours(db, winch_id)
-    if hours is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No day-log entries for this winch",
-        )
-    return WinchHoursResponse(hours=hours)
+    return WinchHoursResponse(hours=await day_logs.latest_hours(principal, winch_id))

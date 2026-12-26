@@ -144,10 +144,6 @@ async def authorize_winch(db, principal: Principal, winch_id: int) -> Winch:
     return await _authz.winch(Repos(db), principal, winch_id)
 
 
-async def authorize_operator(db, principal: Principal, operator_sn: str) -> Operator:
-    return await _authz.operator(Repos(db), principal, operator_sn)
-
-
 async def authorize_launch_operator(db, principal: Principal, operator_sn: str, winch_id: int, day: date) -> Operator:
     return await _authz.launch_operator(Repos(db), principal, operator_sn, winch_id, day)
 

@@ -3,8 +3,7 @@ from datetime import datetime
 
 
 @dataclass(frozen=True)
-class DayLog:
-    id: int
+class NewDayLog:
     squadron_id: str
     winch_id: int
     type: str
@@ -12,3 +11,10 @@ class DayLog:
     operator_sn: str
     trainee: str | None
     hours: float | None
+
+
+@dataclass(frozen=True)
+class DayLog(NewDayLog):
+    """A saved day log."""
+
+    id: int

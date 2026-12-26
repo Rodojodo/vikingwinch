@@ -1,14 +1,12 @@
+from dataclasses import asdict, replace
 from datetime import date, datetime, timezone
-import pytest
 
-from domain.day_log.entities import DayLog
+import pytest
+from sqlalchemy import select
+
+from domain.day_log.entities import DayLog, NewDayLog
 from domain.day_log.model import Day_Log
-from domain.day_log.repository import (
-    DayLogRepository,
-    has_di_for_day,
-    has_finish_day_for_day,
-    get_di_for_day,
-)
+from domain.day_log.repository import DayLogRepository
 
 
 def make_day_log(**overrides) -> Day_Log:
@@ -109,49 +107,19 @@ async def test_latest_hours_returns_none_when_no_records(db_session):
 
 
 @pytest.mark.asyncio
-async def test_add_day_log_success(db_session):
-    from domain.day_log.repository import add_day_log
-    from domain.day_log.schema import DayLogCreate
-
-    payload = DayLogCreate(
-        squadron_id="123 VGS",
-        type="cable_check",
-        operator_sn="OFF-1002",
+async def test_add_saves_the_log_and_returns_it_as_given(db_session):
+    new_log = NewDayLog(
+        squadron_id="123 VGS", winch_id=1, type="cable_check", timestamp=datetime(2026, 6, 6, 9, 0, 0, tzinfo=timezone.utc),
+        operator_sn="OFF-1002", trainee="TRN-1", hours=100.5,
     )
 
-    log = await add_day_log(db_session, 1, payload)
-    assert log.id is not None
-    assert log.winch_id == 1
-    assert log.type == "cable_check"
-    assert log.operator_sn == "OFF-1002"
+    log = await DayLogRepository(db_session).add(new_log)
 
-
-@pytest.mark.asyncio
-async def test_has_di_for_day_success(db_session):
-    target_date = date(2026, 6, 6)
-    db_session.add_all([
-        make_day_log(winch_id=1, type="sign_on", timestamp=datetime(2026, 6, 6, 8, 0, 0)),
-        make_day_log(winch_id=1, type="di", timestamp=datetime(2026, 6, 6, 8, 30, 0)),
-        make_day_log(winch_id=2, type="di", timestamp=datetime(2026, 6, 6, 8, 30, 0)),
-    ])
-    await db_session.commit()
-
-    assert await has_di_for_day(db_session, 1, target_date) is True
-    assert await has_di_for_day(db_session, 2, target_date) is True
-    assert await has_di_for_day(db_session, 3, target_date) is False
-    assert await has_di_for_day(db_session, 1, date(2026, 6, 7)) is False
-
-
-@pytest.mark.asyncio
-async def test_has_di_for_day_no_di_entry(db_session):
-    target_date = date(2026, 6, 6)
-    db_session.add_all([
-        make_day_log(winch_id=1, type="sign_on", timestamp=datetime(2026, 6, 6, 8, 0, 0)),
-        make_day_log(winch_id=1, type="finish_day", timestamp=datetime(2026, 6, 6, 17, 0, 0)),
-    ])
-    await db_session.commit()
-
-    assert await has_di_for_day(db_session, 1, target_date) is False
+    # Not read back: the database drops the time zone, which the response needs.
+    assert log == DayLog(id=log.id, **asdict(new_log))
+    db_session.expire_all()
+    saved = (await db_session.scalars(select(Day_Log))).one()
+    assert saved.to_entity(DayLog) == replace(log, timestamp=datetime(2026, 6, 6, 9, 0, 0))
 
 
 @pytest.mark.asyncio
@@ -169,33 +137,40 @@ async def test_has_cable_check(db_session):
 
 
 @pytest.mark.asyncio
-async def test_has_finish_day_for_day(db_session):
+async def test_has_finish_day(db_session):
     target_date = date(2026, 6, 6)
     db_session.add_all([
         make_day_log(winch_id=1, type="finish_day", timestamp=datetime(2026, 6, 6, 17, 0, 0)),
         make_day_log(winch_id=2, type="finish_day", timestamp=datetime(2026, 6, 5, 17, 0, 0)),
+        make_day_log(winch_id=3, type="di", timestamp=datetime(2026, 6, 6, 17, 0, 0)),
     ])
     await db_session.commit()
+    day_logs = DayLogRepository(db_session)
 
-    assert await has_finish_day_for_day(db_session, 1, target_date) is True
-    assert await has_finish_day_for_day(db_session, 2, target_date) is False
-    assert await has_finish_day_for_day(db_session, 1, date(2026, 6, 7)) is False
+    assert await day_logs.has_finish_day(1, target_date) is True
+    assert await day_logs.has_finish_day(2, target_date) is False
+    assert await day_logs.has_finish_day(3, target_date) is False
+    assert await day_logs.has_finish_day(1, date(2026, 6, 7)) is False
 
 
 @pytest.mark.asyncio
-async def test_get_di_for_day(db_session):
+async def test_latest_inspection_is_the_newest_one_for_that_winch_and_day(db_session):
     target_date = date(2026, 6, 6)
-    di1 = make_day_log(winch_id=1, type="di", operator_sn="OP-1", timestamp=datetime(2026, 6, 6, 8, 0, 0))
-    di2 = make_day_log(winch_id=1, type="di", operator_sn="OP-2", timestamp=datetime(2026, 6, 6, 9, 0, 0))
-    db_session.add_all([di1, di2])
+    db_session.add_all([
+        make_day_log(id=1, winch_id=1, type="di", operator_sn="OP-2", timestamp=datetime(2026, 6, 6, 9, 0, 0)),
+        make_day_log(id=2, winch_id=1, type="di", operator_sn="OP-1", timestamp=datetime(2026, 6, 6, 8, 0, 0)),
+        make_day_log(id=3, winch_id=1, type="sign_on", operator_sn="OP-3", timestamp=datetime(2026, 6, 6, 10, 0, 0)),
+        make_day_log(id=4, winch_id=2, type="di", operator_sn="OP-4", timestamp=datetime(2026, 6, 6, 10, 0, 0)),
+        make_day_log(id=5, winch_id=3, type="sign_on", timestamp=datetime(2026, 6, 6, 8, 0, 0)),
+        make_day_log(id=6, winch_id=3, type="finish_day", timestamp=datetime(2026, 6, 6, 17, 0, 0)),
+    ])
     await db_session.commit()
+    day_logs = DayLogRepository(db_session)
 
-    latest_di = await get_di_for_day(db_session, 1, target_date)
-    assert latest_di is not None
-    assert latest_di.operator_sn == "OP-2"
-
-    none_di = await get_di_for_day(db_session, 1, date(2026, 6, 7))
-    assert none_di is None
+    assert (await day_logs.latest_inspection(1, target_date)).operator_sn == "OP-2"
+    assert (await day_logs.latest_inspection(2, target_date)).operator_sn == "OP-4"
+    assert await day_logs.latest_inspection(3, target_date) is None
+    assert await day_logs.latest_inspection(1, date(2026, 6, 7)) is None
 
 
 @pytest.mark.asyncio

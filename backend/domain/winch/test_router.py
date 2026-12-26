@@ -147,7 +147,7 @@ async def test_create_day_log_rollback(db_session):
     }
 
     # Patch the repository to raise an exception halfway
-    with patch('domain.day_log.repository.add_day_log', side_effect=Exception("DB Error mid-flush")):
+    with patch('domain.day_log.repository.DayLogRepository.add', side_effect=Exception("DB Error mid-flush")):
         async with AsyncClient(transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="http://test") as ac:
             response = await ac.post("/winch/999/day_log", json=payload)
             assert response.status_code == 500
