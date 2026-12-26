@@ -1,8 +1,7 @@
 # Layer rules: router -> service -> repository.
 #
-# allowed_imports are part of the design. ignored_imports are old violations
-# that #150 is removing. An ignored import that no longer exists is an error, so
-# delete each line along with the violation it covers.
+# allowed_imports are part of the design. There are no other exceptions, so do
+# not add ignored_imports: move the code to the right layer instead.
 #
 # auth.py and main.py are single files, not packages, so this cannot check them.
 
@@ -42,9 +41,6 @@ allowed_imports =
     domain.reset.router -> domain.reset.service
     domain.squadron.router -> domain.squadron.service
     domain.winch.router -> domain.winch.service
-ignored_imports =
-    domain.reset.router -> database.session
-    domain.reset.router -> sqlalchemy
 
 [importlinter:contract:services]
 name = Services know nothing of FastAPI or SQLAlchemy
@@ -61,10 +57,6 @@ forbidden_modules =
     fastapi
     starlette
     sqlalchemy
-ignored_imports =
-    domain.reset.service -> domain.day_log.model
-    domain.reset.service -> domain.launch.model
-    domain.reset.service -> sqlalchemy
 
 [importlinter:contract:repositories]
 name = Repositories use only their own model

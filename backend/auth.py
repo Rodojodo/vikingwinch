@@ -12,7 +12,6 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from core.principal import Principal
 from dependencies import get_operator_service
-from domain.auth.service import AuthorizationService
 from domain.operator.service import OperatorService
 
 
@@ -130,11 +129,3 @@ async def get_current_principal(
         squadron_id=operator.squadron_id,
         operator_sn=operator.service_no,
     )
-
-
-# For routers that do not call a service yet (#150).
-_authz = AuthorizationService()
-
-
-def authorize_admin(principal: Principal) -> None:
-    _authz.require_admin(principal)

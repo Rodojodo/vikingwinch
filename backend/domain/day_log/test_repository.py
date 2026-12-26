@@ -212,3 +212,19 @@ async def test_list_for_squadron_day_covers_every_winch_but_only_that_day(db_ses
     assert sorted(log.id for log in logs) == [1, 2]
     assert logs[0] == DayLog(id=1, squadron_id="123 VGS", winch_id=1, type="sign_on",
                              timestamp=datetime(2026, 6, 6, 0, 0, 0), operator_sn="12345678", trainee=None, hours=None)
+
+
+@pytest.mark.asyncio
+async def test_delete_for_winches_leaves_other_squadrons_and_winches_alone(db_session):
+    db_session.add_all([
+        make_day_log(id=1, winch_id=1),
+        make_day_log(id=2, winch_id=2),
+        make_day_log(id=3, winch_id=3),
+        make_day_log(id=4, winch_id=1, squadron_id="456 VGS"),
+    ])
+    await db_session.commit()
+
+    await DayLogRepository(db_session).delete_for_winches("123 VGS", (1, 2))
+    await db_session.commit()
+
+    assert sorted(await db_session.scalars(select(Day_Log.id))) == [3, 4]

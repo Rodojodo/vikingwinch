@@ -70,3 +70,8 @@ class LaunchRepository:
 
     async def delete(self, launch_id: int) -> None:
         await self._session.execute(delete(model.Launch).where(model.Launch.launch_id == launch_id))
+
+    async def delete_for_winches(self, squadron_id: str, winch_ids: tuple[int, ...]) -> None:
+        await self._session.execute(
+            delete(model.Launch).where(model.Launch.squadron_id == squadron_id, model.Launch.winch_id.in_(winch_ids))
+        )

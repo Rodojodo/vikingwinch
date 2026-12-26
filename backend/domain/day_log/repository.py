@@ -1,7 +1,7 @@
 from dataclasses import asdict
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.base import on_day
@@ -76,3 +76,8 @@ class DayLogRepository:
         self._session.add(row)
         await self._session.flush()
         return DayLog(id=row.id, **asdict(log))
+
+    async def delete_for_winches(self, squadron_id: str, winch_ids: tuple[int, ...]) -> None:
+        await self._session.execute(
+            delete(Day_Log).where(Day_Log.squadron_id == squadron_id, Day_Log.winch_id.in_(winch_ids))
+        )

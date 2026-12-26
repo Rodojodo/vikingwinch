@@ -8,6 +8,7 @@ from domain.launch.service import LaunchService
 from domain.operator.identity import fetch_clerk_operator
 from domain.operator.service import OperatorService
 from domain.repositories import Repos
+from domain.reset.service import ResetService
 from domain.squadron.service import SquadronService
 from domain.winch.service import WinchService
 
@@ -34,3 +35,7 @@ def get_day_log_service(tx: TransactionRunner[Repos] = Depends(get_transaction_r
 
 def get_launch_service(tx: TransactionRunner[Repos] = Depends(get_transaction_runner)) -> LaunchService:
     return LaunchService(tx)
+
+
+def get_reset_service(tx: TransactionRunner[Repos] = Depends(get_transaction_runner)) -> ResetService:
+    return ResetService(tx)

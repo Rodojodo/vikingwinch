@@ -239,3 +239,19 @@ async def test_last_number_before_uses_the_latest_time_then_the_highest_id(db_se
     await db_session.commit()
 
     assert await LaunchRepository(db_session).last_number_before(1, "left", date(2026, 6, 6)) == 12
+
+
+@pytest.mark.asyncio
+async def test_delete_for_winches_leaves_other_squadrons_and_winches_alone(db_session):
+    db_session.add_all([
+        make_launch(launch_id=1, winch_id=1),
+        make_launch(launch_id=2, winch_id=2),
+        make_launch(launch_id=3, winch_id=3),
+        make_launch(launch_id=4, winch_id=1, squadron_id="456 VGS"),
+    ])
+    await db_session.commit()
+
+    await LaunchRepository(db_session).delete_for_winches("123 VGS", (1, 2))
+    await db_session.commit()
+
+    assert sorted(await db_session.scalars(select(Launch.launch_id))) == [3, 4]
