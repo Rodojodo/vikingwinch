@@ -23,8 +23,8 @@ TestingSessionLocal = async_sessionmaker(
     bind=test_engine, class_=AsyncSession, expire_on_commit=False
 )
 
-# 2. Database schema lifecycle management
-@pytest_asyncio.fixture(autouse=True)
+# 2. Database schema lifecycle management, only for tests that ask for db_session
+@pytest_asyncio.fixture
 async def setup_test_db():
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -34,14 +34,18 @@ async def setup_test_db():
 
 # 3. Session yielding fixture
 @pytest_asyncio.fixture
-async def db_session() -> AsyncSession:
+async def db_session(setup_test_db) -> AsyncSession:
     async with TestingSessionLocal() as session:
         yield session
 
-# 4. FastAPI Dependency Override
+# 4. FastAPI Dependency Override. Like the real get_db, each request gets its own session.
+async def get_test_db():
+    async with TestingSessionLocal() as session:
+        yield session
+
 @pytest.fixture(autouse=True)
-def override_dependency(db_session):
-    app.dependency_overrides[get_db] = lambda: db_session
+def override_dependency():
+    app.dependency_overrides[get_db] = get_test_db
     app.dependency_overrides[get_current_principal] = lambda: Principal(
         subject="test-subject",
         squadron_id="123 VGS",

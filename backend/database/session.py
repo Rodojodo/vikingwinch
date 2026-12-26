@@ -2,6 +2,7 @@ import os
 import asyncio
 from collections.abc import AsyncGenerator
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from dotenv import load_dotenv
@@ -51,3 +52,7 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         except Exception:
             await session.rollback()
             raise
+
+
+async def ping(session: AsyncSession) -> None:
+    await session.execute(text("SELECT 1"))

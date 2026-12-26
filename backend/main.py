@@ -2,12 +2,11 @@ import os
 
 from fastapi import FastAPI, Request, status, Depends
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, InterfaceError
-from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.middleware.cors import CORSMiddleware
 
-from database.session import get_db
+from core.errors import DomainError, Forbidden, NotFound, RuleViolation, ServiceUnavailable
+from database.session import get_db, ping
 from domain.day_log.router import router as day_log_router
 from domain.launch.router import router as launch_router
 from domain.operator.router import router as operator_router
@@ -22,6 +21,23 @@ async def db_unavailable_handler(request: Request, exc: Exception):
         content={"detail": "Database temporarily unavailable; retry shortly."},
         headers={"Retry-After": "5"},
     )
+
+
+DOMAIN_ERROR_STATUS = {
+    NotFound: status.HTTP_404_NOT_FOUND,
+    Forbidden: status.HTTP_403_FORBIDDEN,
+    RuleViolation: status.HTTP_400_BAD_REQUEST,
+    ServiceUnavailable: status.HTTP_503_SERVICE_UNAVAILABLE,
+}
+
+
+async def domain_error_handler(request: Request, exc: DomainError):
+    return JSONResponse(
+        status_code=DOMAIN_ERROR_STATUS[type(exc)],
+        content={"detail": str(exc)},
+    )
+
+
 is_production = os.getenv("ENVIRONMENT", "local") == "production"
 app = FastAPI(
     title="Winch Log API",
@@ -50,10 +66,11 @@ app.add_middleware(
 
 app.add_exception_handler(OperationalError, db_unavailable_handler)
 app.add_exception_handler(InterfaceError, db_unavailable_handler)
+app.add_exception_handler(DomainError, domain_error_handler)
 
 @app.get("/health", tags=["meta"])
-async def health(db: AsyncSession = Depends(get_db)):
-    await db.execute(text("SELECT 1"))
+async def health(db=Depends(get_db)):
+    await ping(db)
     return {"status": "ok"}
 
 app.include_router(day_log_router)
