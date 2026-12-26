@@ -1,40 +1,116 @@
+# Layer rules: router -> service -> repository.
+#
+# allowed_imports are part of the design. ignored_imports are old violations
+# that #150 is removing. An ignored import that no longer exists is an error, so
+# delete each line along with the violation it covers.
+#
+# auth.py and main.py are single files, not packages, so this cannot check them.
+
 [importlinter]
 root_packages =
     domain
     database
     core
+include_external_packages = True
+exclude_type_checking_imports = True
 
 [importlinter:contract:layers]
-name = Layer contract
+name = Domain code may use the database package, never the reverse
 type = layers
 layers =
     domain
     database
     core
 
-[importlinter:contract:independence]
-name = Independence contract
-type = independence
-modules =
-    domain.day_log
-    domain.launch
-    domain.operator
-    domain.squadron
-    domain.winch
-ignore_imports =
-    domain.operator.repository -> domain.squadron.repository
-    domain.winch.repository -> domain.squadron.repository
-    domain.operator.test_repository -> domain.squadron.model
-    domain.winch.test_repository -> domain.squadron.model
-    domain.launch.test_repository -> domain.squadron.model
-    domain.launch.test_repository -> domain.winch.model
+[importlinter:contract:routers]
+name = Routers use only their own service
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    domain.*.router
+forbidden_modules =
+    domain.*.service
+    domain.*.repository
+    domain.*.model
+    database
+    sqlalchemy
+allowed_imports =
+    domain.day_log.router -> domain.day_log.service
+    domain.launch.router -> domain.launch.service
+    domain.operator.router -> domain.operator.service
+    domain.reset.router -> domain.reset.service
+    domain.squadron.router -> domain.squadron.service
+    domain.winch.router -> domain.winch.service
+ignored_imports =
+    domain.day_log.router -> database.session
+    domain.day_log.router -> domain.day_log.repository
+    domain.day_log.router -> sqlalchemy
+    domain.launch.router -> database.session
+    domain.launch.router -> domain.day_log.repository
+    domain.launch.router -> domain.launch.model
+    domain.launch.router -> domain.launch.repository
+    domain.launch.router -> domain.winch.model
+    domain.launch.router -> sqlalchemy
+    domain.operator.router -> database.session
+    domain.operator.router -> domain.operator.repository
+    domain.operator.router -> sqlalchemy
+    domain.reset.router -> database.session
+    domain.reset.router -> sqlalchemy
+    domain.squadron.router -> database.session
+    domain.squadron.router -> domain.squadron.repository
+    domain.squadron.router -> sqlalchemy
+    domain.winch.router -> database.session
     domain.winch.router -> domain.day_log.repository
     domain.winch.router -> domain.launch.repository
     domain.winch.router -> domain.operator.repository
-    domain.winch.schema -> domain.day_log.schema
-    domain.winch.schema -> domain.launch.schema
-    domain.winch.schema -> domain.operator.schema
-    domain.winch.test_router -> domain.operator.model
-    domain.winch.test_router -> domain.launch.model
-    domain.winch.test_router -> domain.squadron.model
-    domain.winch.test_router -> domain.day_log.model
+    domain.winch.router -> domain.winch.repository
+    domain.winch.router -> sqlalchemy
+
+[importlinter:contract:services]
+name = Services know nothing of FastAPI or SQLAlchemy
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    domain.*.service
+    domain.operator.identity
+    core
+forbidden_modules =
+    domain.*.router
+    domain.*.model
+    fastapi
+    starlette
+    sqlalchemy
+ignored_imports =
+    domain.operator.identity -> domain.operator.model
+    domain.operator.identity -> domain.squadron.model
+    domain.operator.identity -> fastapi
+    domain.operator.identity -> sqlalchemy
+    domain.reset.service -> domain.day_log.model
+    domain.reset.service -> domain.launch.model
+    domain.reset.service -> sqlalchemy
+
+[importlinter:contract:repositories]
+name = Repositories use only their own model
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    domain.*.repository
+forbidden_modules =
+    domain.*.router
+    domain.*.service
+    domain.*.repository
+    domain.*.model
+    domain.*.schema
+    fastapi
+    starlette
+allowed_imports =
+    domain.day_log.repository -> domain.day_log.model
+    domain.launch.repository -> domain.launch.model
+    domain.operator.repository -> domain.operator.model
+    domain.squadron.repository -> domain.squadron.model
+    domain.winch.repository -> domain.winch.model
+ignored_imports =
+    domain.launch.repository -> domain.winch.model
+    domain.operator.repository -> domain.squadron.repository
+    domain.winch.repository -> domain.day_log.model
+    domain.winch.repository -> domain.squadron.repository

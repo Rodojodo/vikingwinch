@@ -5,6 +5,7 @@
 
 vikingwinch-frontend/coverage/*
 /backend/.coverage
+/backend/.import_linter_cache/
 __pycache__/
 /.agent/skills/*
 /_bmad/*

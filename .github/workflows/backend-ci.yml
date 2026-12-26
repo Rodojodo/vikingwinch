@@ -44,3 +44,7 @@ jobs:
       - name: Lint
         if: steps.filter.outputs.backend == 'true'
         run: ruff check . --exclude tests
+
+      - name: Check layer rules
+        if: steps.filter.outputs.backend == 'true'
+        run: lint-imports --no-cache
