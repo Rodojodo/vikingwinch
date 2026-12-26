@@ -21,7 +21,7 @@ async def test_create_launch_rollback(db_session):
         "is_burn": False
     }
 
-    with patch('domain.launch.repository.add_launch', side_effect=Exception("Simulated DB Error")):
+    with patch('domain.launch.repository.LaunchRepository.add', autospec=True, side_effect=Exception("Simulated DB Error")):
         async with AsyncClient(transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="http://test") as ac:
             response = await ac.post("/launches", json=payload)
             assert response.status_code == 500
@@ -427,7 +427,7 @@ async def test_create_launch_correction_atomic_rollback(db_session):
 
     call_count = 0
     from domain.launch import repository as launch_repo
-    real_add_launch_correction = launch_repo.add_launch_correction
+    real_add_launch_correction = launch_repo.LaunchRepository.add
 
     async def side_effect(*args, **kwargs):
         nonlocal call_count
@@ -436,7 +436,7 @@ async def test_create_launch_correction_atomic_rollback(db_session):
             raise RuntimeError("Database error on right drum")
         return await real_add_launch_correction(*args, **kwargs)
 
-    with patch('domain.launch.repository.add_launch_correction', side_effect=side_effect):
+    with patch('domain.launch.repository.LaunchRepository.add', autospec=True, side_effect=side_effect):
         async with AsyncClient(transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="http://test") as ac:
             response = await ac.post("/launches/corrections", json=payload)
             assert response.status_code == 500

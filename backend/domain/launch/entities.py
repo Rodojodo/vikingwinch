@@ -6,8 +6,7 @@ Drum = Literal["left", "right"]
 
 
 @dataclass(frozen=True)
-class Launch:
-    launch_id: int
+class NewLaunch:
     launch_number: int | None
     squadron_id: str
     winch_id: int
@@ -15,3 +14,10 @@ class Launch:
     timestamp: datetime | None
     operator_sn: str
     remarks: str | None
+
+
+@dataclass(frozen=True)
+class Launch(NewLaunch):
+    """A saved launch."""
+
+    launch_id: int

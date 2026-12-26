@@ -43,12 +43,6 @@ allowed_imports =
     domain.squadron.router -> domain.squadron.service
     domain.winch.router -> domain.winch.service
 ignored_imports =
-    domain.launch.router -> database.session
-    domain.launch.router -> domain.day_log.repository
-    domain.launch.router -> domain.launch.model
-    domain.launch.router -> domain.launch.repository
-    domain.launch.router -> domain.winch.model
-    domain.launch.router -> sqlalchemy
     domain.reset.router -> database.session
     domain.reset.router -> sqlalchemy
 
@@ -93,5 +87,3 @@ allowed_imports =
     domain.operator.repository -> domain.operator.model
     domain.squadron.repository -> domain.squadron.model
     domain.winch.repository -> domain.winch.model
-ignored_imports =
-    domain.launch.repository -> domain.winch.model

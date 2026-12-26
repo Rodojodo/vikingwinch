@@ -76,15 +76,3 @@ class DayLogRepository:
         self._session.add(row)
         await self._session.flush()
         return DayLog(id=row.id, **asdict(log))
-
-
-async def has_cable_check_for_day(db: AsyncSession, winch_id: int, day: date) -> bool:
-    return await DayLogRepository(db).has_cable_check(winch_id, day)
-
-
-async def has_finish_day_for_day(db: AsyncSession, winch_id: int, day: date) -> bool:
-    return await DayLogRepository(db).has_finish_day(winch_id, day)
-
-
-async def get_di_for_day(db: AsyncSession, winch_id: int, day: date) -> DayLog | None:
-    return await DayLogRepository(db).latest_inspection(winch_id, day)

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 import logging
-from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -14,10 +13,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from core.principal import Principal
 from dependencies import get_operator_service
 from domain.auth.service import AuthorizationService
-from domain.operator.entities import Operator
 from domain.operator.service import OperatorService
-from domain.repositories import Repos
-from domain.winch.entities import Winch
 
 
 logger = logging.getLogger(__name__)
@@ -138,14 +134,6 @@ async def get_current_principal(
 
 # For routers that do not call a service yet (#150).
 _authz = AuthorizationService()
-
-
-async def authorize_winch(db, principal: Principal, winch_id: int) -> Winch:
-    return await _authz.winch(Repos(db), principal, winch_id)
-
-
-async def authorize_launch_operator(db, principal: Principal, operator_sn: str, winch_id: int, day: date) -> Operator:
-    return await _authz.launch_operator(Repos(db), principal, operator_sn, winch_id, day)
 
 
 def authorize_admin(principal: Principal) -> None:
