@@ -54,12 +54,6 @@ ignored_imports =
     domain.launch.router -> sqlalchemy
     domain.reset.router -> database.session
     domain.reset.router -> sqlalchemy
-    domain.winch.router -> database.session
-    domain.winch.router -> domain.day_log.repository
-    domain.winch.router -> domain.launch.repository
-    domain.winch.router -> domain.operator.repository
-    domain.winch.router -> domain.winch.repository
-    domain.winch.router -> sqlalchemy
 
 [importlinter:contract:services]
 name = Services know nothing of FastAPI or SQLAlchemy
@@ -104,6 +98,3 @@ allowed_imports =
     domain.winch.repository -> domain.winch.model
 ignored_imports =
     domain.launch.repository -> domain.winch.model
-    domain.operator.repository -> domain.squadron.repository
-    domain.winch.repository -> domain.day_log.model
-    domain.winch.repository -> domain.squadron.repository

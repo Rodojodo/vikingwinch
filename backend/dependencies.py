@@ -7,6 +7,7 @@ from domain.operator.identity import fetch_clerk_operator
 from domain.operator.service import OperatorService
 from domain.repositories import Repos
 from domain.squadron.service import SquadronService
+from domain.winch.service import WinchService
 
 
 def get_transaction_runner() -> TransactionRunner[Repos]:
@@ -19,3 +20,7 @@ def get_operator_service(tx: TransactionRunner[Repos] = Depends(get_transaction_
 
 def get_squadron_service(tx: TransactionRunner[Repos] = Depends(get_transaction_runner)) -> SquadronService:
     return SquadronService(tx)
+
+
+def get_winch_service(tx: TransactionRunner[Repos] = Depends(get_transaction_runner)) -> WinchService:
+    return WinchService(tx)

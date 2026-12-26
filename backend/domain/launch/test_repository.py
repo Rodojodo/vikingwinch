@@ -1,11 +1,11 @@
 import pytest
 from datetime import date, datetime, timezone
+from domain.launch import entities
 from domain.launch.model import Launch
 from domain.launch.repository import (
+    LaunchRepository,
     add_launch,
     add_launch_correction,
-    get_launches_from_date,
-    get_brought_forward,
     add_remark_to_launch,
     add_repair_to_launch,
     delete_launch,
@@ -220,7 +220,7 @@ async def test_add_repair_to_launch_ignore_previous_launches(db_session):
 
 
 @pytest.mark.asyncio
-async def test_get_launches_from_date_success(db_session):
+async def test_list_for_day_success(db_session):
     """Test retrieving launches from a specific date and winch."""
     db_session.add_all(
         [
@@ -232,7 +232,7 @@ async def test_get_launches_from_date_success(db_session):
     )
     await db_session.commit()
 
-    result = await get_launches_from_date(db_session, 1, date(2026, 6, 6))
+    result = await LaunchRepository(db_session).list_for_day(1, date(2026, 6, 6))
 
     # Verify we only get launches for the specified date and winch
     assert len(result) == 2
@@ -242,7 +242,7 @@ async def test_get_launches_from_date_success(db_session):
 
 
 @pytest.mark.asyncio
-async def test_get_launches_from_date_returns_empty_list_when_no_matches(db_session):
+async def test_list_for_day_returns_empty_list_when_no_matches(db_session):
     """Test that an empty list is returned when no launches match the criteria."""
     db_session.add_all(
         [
@@ -252,14 +252,14 @@ async def test_get_launches_from_date_returns_empty_list_when_no_matches(db_sess
     )
     await db_session.commit()
 
-    result = await get_launches_from_date(db_session, 1, date(2026, 6, 6))
+    result = await LaunchRepository(db_session).list_for_day(1, date(2026, 6, 6))
 
     assert result == []
 
 
 @pytest.mark.asyncio
-async def test_get_launches_from_date_orders_by_launch_id_asc(db_session):
-    """Test that get_launches_from_date orders records by launch_id ASC."""
+async def test_list_for_day_orders_by_launch_id_asc(db_session):
+    """Test that list_for_day orders records by launch_id ASC."""
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
     operator = Operator(service_no="12345678", auth_subject="oid1", name="Op", squadron_id="123 VGS", qualification_level="operator")
@@ -272,7 +272,7 @@ async def test_get_launches_from_date_orders_by_launch_id_asc(db_session):
     db_session.add_all([l1, l2, l3])
     await db_session.commit()
 
-    results = await get_launches_from_date(db_session, 1, date(2026, 6, 6))
+    results = await LaunchRepository(db_session).list_for_day(1, date(2026, 6, 6))
     assert len(results) == 3
     assert [r.launch_id for r in results] == sorted([r.launch_id for r in results])
     assert results[1].remarks == "corrected brought forward"
@@ -318,7 +318,7 @@ async def test_delete_launch_success(db_session):
 
 
 @pytest.mark.asyncio
-async def test_get_brought_forward(db_session):
+async def test_last_number_before(db_session):
     """Test retrieving brought forward values for a winch."""
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
@@ -337,10 +337,11 @@ async def test_get_brought_forward(db_session):
     await db_session.commit()
 
     # Get brought forward for current day (2026, 6, 6)
-    result = await get_brought_forward(db_session, 1, date(2026, 6, 6))
+    launches = LaunchRepository(db_session)
 
     # Expect last valid left is 11, right is 5
-    assert result == {"left": 11, "right": 5}
+    assert await launches.last_number_before(1, "left", date(2026, 6, 6)) == 11
+    assert await launches.last_number_before(1, "right", date(2026, 6, 6)) == 5
 
 
 @pytest.mark.asyncio
@@ -442,7 +443,7 @@ async def test_upward_correction_effect(db_session):
 
 @pytest.mark.asyncio
 async def test_next_day_brought_forward_with_correction(db_session):
-    """Test get_brought_forward reflects the latest correction before current_day."""
+    """Test last_number_before reflects the latest correction before current_day."""
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
     operator = Operator(service_no="12345678", auth_subject="oid1", name="Op", squadron_id="123 VGS", qualification_level="operator")
@@ -459,9 +460,9 @@ async def test_next_day_brought_forward_with_correction(db_session):
     db_session.add_all([l1, c1])
     await db_session.commit()
 
-    bf = await get_brought_forward(db_session, 1, date(2026, 6, 6))
-    assert bf["left"] == 5
-    assert bf["right"] is None
+    launches = LaunchRepository(db_session)
+    assert await launches.last_number_before(1, "left", date(2026, 6, 6)) == 5
+    assert await launches.last_number_before(1, "right", date(2026, 6, 6)) is None
 
 
 @pytest.mark.asyncio
@@ -483,8 +484,8 @@ async def test_sequential_add_launches_monotonically_increasing(db_session):
 
 @pytest.mark.asyncio
 async def test_same_day_brought_forward_and_day_launches_with_correction(db_session):
-    """Test that correction created today immediately reflects in get_brought_forward for today,
-    does NOT appear in get_launches_from_date for today, and next add_launch derives from it."""
+    """Test that correction created today immediately reflects in last_number_before for today,
+    does NOT appear in list_for_day for today, and next add_launch derives from it."""
     squadron = Squadron(id="123 VGS")
     winch = Winch(id=1, registration="EF 34 GH", squadron_id="123 VGS")
     operator = Operator(service_no="12345678", auth_subject="oid1", name="Op", squadron_id="123 VGS", qualification_level="operator")
@@ -505,11 +506,10 @@ async def test_same_day_brought_forward_and_day_launches_with_correction(db_sess
     await db_session.commit()
 
     # 1. Brought forward for today reflects the correction
-    bf = await get_brought_forward(db_session, 1, today)
-    assert bf["left"] == 40
+    assert await LaunchRepository(db_session).last_number_before(1, "left", today) == 40
 
     # 2. Today's launches do NOT include the correction (so 0 launches in UI)
-    today_launches = await get_launches_from_date(db_session, 1, today)
+    today_launches = await LaunchRepository(db_session).list_for_day(1, today)
     assert len(today_launches) == 0
 
     # 3. Next launch today increments from 40 -> 41
@@ -523,6 +523,32 @@ async def test_same_day_brought_forward_and_day_launches_with_correction(db_sess
     assert new_launch.launch_number == 41
 
     # 4. Now today has 1 launch
-    today_launches_after = await get_launches_from_date(db_session, 1, today)
+    today_launches_after = await LaunchRepository(db_session).list_for_day(1, today)
     assert len(today_launches_after) == 1
     assert today_launches_after[0].launch_number == 41
+
+
+@pytest.mark.asyncio
+async def test_last_number_before_uses_the_latest_time_then_the_highest_id(db_session):
+    midnight, evening = datetime(2026, 6, 6, 0, 0, 0), datetime(2026, 6, 5, 18, 0, 0)
+    db_session.add_all([
+        make_launch(launch_id=1, launch_number=30, timestamp=evening),
+        make_launch(launch_id=2, launch_number=12, timestamp=evening),
+        # Entered later, but for an earlier time.
+        make_launch(launch_id=3, launch_number=50, timestamp=datetime(2026, 6, 5, 9, 0, 0)),
+        make_launch(launch_id=4, launch_number=99, timestamp=midnight),
+    ])
+    await db_session.commit()
+
+    assert await LaunchRepository(db_session).last_number_before(1, "left", date(2026, 6, 6)) == 12
+
+
+@pytest.mark.asyncio
+async def test_list_for_day_returns_plain_launches(db_session):
+    db_session.add(make_launch(launch_id=1, launch_number=8, remarks="PLF"))
+    await db_session.commit()
+
+    assert await LaunchRepository(db_session).list_for_day(1, date(2026, 6, 6)) == [entities.Launch(
+        launch_id=1, launch_number=8, squadron_id="123 VGS", winch_id=1, drum="left",
+        timestamp=datetime(2026, 6, 6, 9, 15, 0), operator_sn="12345678", remarks="PLF",
+    )]

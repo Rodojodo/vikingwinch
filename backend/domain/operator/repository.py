@@ -4,7 +4,6 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from domain.operator import model
 from domain.operator.entities import NewOperator, Operator
-from domain.squadron.repository import squadron_exists
 
 
 class OperatorRepository:
@@ -35,15 +34,3 @@ class OperatorRepository:
             .where(model.Operator.service_no == service_no)
             .values(name=name, squadron_id=squadron_id)
         )
-
-
-async def get_operators_from_sqn(db: AsyncSession, squadron: str):
-    valid_squadron = await squadron_exists(db, squadron)
-    if valid_squadron is False:
-        raise ValueError("Squadron not found")
-    stmt = select(model.Operator).where(model.Operator.squadron_id == squadron)
-    result = await db.execute(stmt)
-    operators = result.scalars().all()
-    if len(operators) == 0:
-        raise ValueError("Operators not found")
-    return operators

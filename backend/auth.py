@@ -152,9 +152,5 @@ async def authorize_launch_operator(db, principal: Principal, operator_sn: str, 
     return await _authz.launch_operator(Repos(db), principal, operator_sn, winch_id, day)
 
 
-def authorize_squadron(principal: Principal, squadron_id: str) -> None:
-    _authz.require_squadron(principal, squadron_id)
-
-
 def authorize_admin(principal: Principal) -> None:
     _authz.require_admin(principal)

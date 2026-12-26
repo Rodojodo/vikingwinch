@@ -5,9 +5,7 @@ from domain.day_log.entities import DayLog
 from domain.day_log.model import Day_Log
 from domain.day_log.repository import (
     DayLogRepository,
-    get_day_log_from_date,
     has_di_for_day,
-    has_cable_check_for_day,
     has_finish_day_for_day,
     get_di_for_day,
 )
@@ -27,7 +25,7 @@ def make_day_log(**overrides) -> Day_Log:
 
 
 @pytest.mark.asyncio
-async def test_get_day_log_from_date_success(db_session):
+async def test_list_for_day_success(db_session):
     # Arrange: Seed test database
     mock_log_1 = make_day_log(winch_id=1, timestamp=datetime(2026, 6, 6, 9, 15, 0))
     mock_log_2 = make_day_log(winch_id=1, timestamp=datetime(2026, 6, 6, 9, 16, 0))
@@ -36,7 +34,7 @@ async def test_get_day_log_from_date_success(db_session):
     await db_session.commit()
 
     # Act
-    result = await get_day_log_from_date(db_session, 1, date(2026, 6, 6))
+    result = await DayLogRepository(db_session).list_for_day(1, date(2026, 6, 6))
 
     # Assert
     assert len(result) == 3
@@ -44,14 +42,14 @@ async def test_get_day_log_from_date_success(db_session):
 
 
 @pytest.mark.asyncio
-async def test_get_day_log_from_date_filters_out_other_dates(db_session):
+async def test_list_for_day_filters_out_other_dates(db_session):
     today_log_1 = make_day_log(winch_id=1, timestamp=datetime(2026, 6, 6, 9, 15, 0))
     today_log_2 = make_day_log(winch_id=1, timestamp=datetime(2026, 6, 6, 12, 30, 0))
     other_day_log = make_day_log(winch_id=1, timestamp=datetime(2026, 6, 5, 18, 45, 0))
     db_session.add_all([today_log_1, other_day_log, today_log_2])
     await db_session.commit()
 
-    result = await get_day_log_from_date(db_session, 1, date(2026, 6, 6))
+    result = await DayLogRepository(db_session).list_for_day(1, date(2026, 6, 6))
 
     assert len(result) == 2
     assert all(log.timestamp.date() == date(2026, 6, 6) for log in result)
@@ -59,7 +57,7 @@ async def test_get_day_log_from_date_filters_out_other_dates(db_session):
 
 
 @pytest.mark.asyncio
-async def test_get_day_log_from_date_returns_empty_list_when_no_matches(db_session):
+async def test_list_for_day_returns_empty_list_when_no_matches(db_session):
     db_session.add_all(
         [
             make_day_log(winch_id=1, timestamp=datetime(2026, 6, 5, 9, 15, 0)),
@@ -68,20 +66,20 @@ async def test_get_day_log_from_date_returns_empty_list_when_no_matches(db_sessi
     )
     await db_session.commit()
 
-    result = await get_day_log_from_date(db_session, 1, date(2026, 6, 6))
+    result = await DayLogRepository(db_session).list_for_day(1, date(2026, 6, 6))
 
     assert result == []
 
 
 @pytest.mark.asyncio
-async def test_get_day_log_from_date_filters_out_other_winches(db_session):
+async def test_list_for_day_filters_out_other_winches(db_session):
     winch_1_log_1 = make_day_log(winch_id=1, timestamp=datetime(2026, 6, 6, 9, 15, 0))
     winch_1_log_2 = make_day_log(winch_id=1, timestamp=datetime(2026, 6, 6, 10, 30, 0))
     winch_2_log = make_day_log(winch_id=2, timestamp=datetime(2026, 6, 6, 9, 45, 0))
     db_session.add_all([winch_1_log_1, winch_2_log, winch_1_log_2])
     await db_session.commit()
 
-    result = await get_day_log_from_date(db_session, 1, date(2026, 6, 6))
+    result = await DayLogRepository(db_session).list_for_day(1, date(2026, 6, 6))
 
     assert len(result) == 2
     assert all(log.winch_id == 1 for log in result)
@@ -89,25 +87,24 @@ async def test_get_day_log_from_date_filters_out_other_winches(db_session):
 
 
 @pytest.mark.asyncio
-async def test_get_winch_hours_success(db_session):
-    from domain.day_log.repository import get_winch_hours
+async def test_latest_hours_success(db_session):
     db_session.add_all([
         make_day_log(winch_id=1, hours=100.0, timestamp=datetime(2026, 6, 6, 9, 15, 0)),
         make_day_log(winch_id=1, hours=105.5, timestamp=datetime(2026, 6, 6, 10, 15, 0)),
+        make_day_log(winch_id=1, hours=None, timestamp=datetime(2026, 6, 6, 11, 15, 0)),
     ])
     await db_session.commit()
-    result = await get_winch_hours(db_session, 1)
+    result = await DayLogRepository(db_session).latest_hours(1)
     assert result == 105.5
 
 
 @pytest.mark.asyncio
-async def test_get_winch_hours_returns_none_when_no_records(db_session):
-    from domain.day_log.repository import get_winch_hours
+async def test_latest_hours_returns_none_when_no_records(db_session):
     db_session.add_all([
         make_day_log(winch_id=2, hours=111.1, timestamp=datetime(2026, 6, 6, 9, 15, 0)),
     ])
     await db_session.commit()
-    result = await get_winch_hours(db_session, 1)
+    result = await DayLogRepository(db_session).latest_hours(1)
     assert result is None
 
 
@@ -158,7 +155,7 @@ async def test_has_di_for_day_no_di_entry(db_session):
 
 
 @pytest.mark.asyncio
-async def test_has_cable_check_for_day(db_session):
+async def test_has_cable_check(db_session):
     target_date = date(2026, 6, 6)
     db_session.add_all([
         make_day_log(winch_id=1, type="cable_check", timestamp=datetime(2026, 6, 6, 8, 0, 0)),
@@ -166,9 +163,9 @@ async def test_has_cable_check_for_day(db_session):
     ])
     await db_session.commit()
 
-    assert await has_cable_check_for_day(db_session, 1, target_date) is True
-    assert await has_cable_check_for_day(db_session, 2, target_date) is False
-    assert await has_cable_check_for_day(db_session, 1, date(2026, 6, 7)) is False
+    assert await DayLogRepository(db_session).has_cable_check(1, target_date) is True
+    assert await DayLogRepository(db_session).has_cable_check(2, target_date) is False
+    assert await DayLogRepository(db_session).has_cable_check(1, date(2026, 6, 7)) is False
 
 
 @pytest.mark.asyncio
@@ -222,3 +219,21 @@ async def test_current_sign_on_is_the_latest_one_for_that_winch_and_day(db_sessi
         operator_sn="OP-2", trainee="TRN-1", hours=None,
     )
     assert await day_logs.current_sign_on(3, date(2026, 6, 6)) is None
+
+
+@pytest.mark.asyncio
+async def test_list_for_squadron_day_covers_every_winch_but_only_that_day(db_session):
+    db_session.add_all([
+        make_day_log(id=1, timestamp=datetime(2026, 6, 6, 0, 0, 0), hours=None),
+        make_day_log(id=2, winch_id=2, timestamp=datetime(2026, 6, 6, 23, 59, 59)),
+        make_day_log(id=3, timestamp=datetime(2026, 6, 5, 23, 59, 59)),
+        make_day_log(id=4, timestamp=datetime(2026, 6, 7, 0, 0, 0)),
+        make_day_log(id=5, squadron_id="456 VGS", timestamp=datetime(2026, 6, 6, 9, 0, 0)),
+    ])
+    await db_session.commit()
+
+    logs = await DayLogRepository(db_session).list_for_squadron_day("123 VGS", date(2026, 6, 6))
+
+    assert sorted(log.id for log in logs) == [1, 2]
+    assert logs[0] == DayLog(id=1, squadron_id="123 VGS", winch_id=1, type="sign_on",
+                             timestamp=datetime(2026, 6, 6, 0, 0, 0), operator_sn="12345678", trainee=None, hours=None)

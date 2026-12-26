@@ -1,4 +1,5 @@
 from domain.day_log.repository import DayLogRepository
+from domain.launch.repository import LaunchRepository
 from domain.operator.repository import OperatorRepository
 from domain.squadron.repository import SquadronRepository
 from domain.winch.repository import WinchRepository
@@ -12,3 +13,4 @@ class Repos:
         self.operators = OperatorRepository(session)
         self.winches = WinchRepository(session)
         self.day_logs = DayLogRepository(session)
+        self.launches = LaunchRepository(session)
