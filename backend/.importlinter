@@ -52,14 +52,8 @@ ignored_imports =
     domain.launch.router -> domain.launch.repository
     domain.launch.router -> domain.winch.model
     domain.launch.router -> sqlalchemy
-    domain.operator.router -> database.session
-    domain.operator.router -> domain.operator.repository
-    domain.operator.router -> sqlalchemy
     domain.reset.router -> database.session
     domain.reset.router -> sqlalchemy
-    domain.squadron.router -> database.session
-    domain.squadron.router -> domain.squadron.repository
-    domain.squadron.router -> sqlalchemy
     domain.winch.router -> database.session
     domain.winch.router -> domain.day_log.repository
     domain.winch.router -> domain.launch.repository

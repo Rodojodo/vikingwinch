@@ -19,6 +19,10 @@ class OperatorRepository:
         row = await self._session.scalar(select(model.Operator).where(model.Operator.auth_subject == subject))
         return row and row.to_entity(Operator)
 
+    async def list_for_squadron(self, squadron_id: str) -> list[Operator]:
+        rows = await self._session.scalars(select(model.Operator).where(model.Operator.squadron_id == squadron_id))
+        return [row.to_entity(Operator) for row in rows]
+
     async def add(self, operator: NewOperator) -> Operator:
         row = model.Operator(**asdict(operator))
         self._session.add(row)
@@ -31,13 +35,6 @@ class OperatorRepository:
             .where(model.Operator.service_no == service_no)
             .values(name=name, squadron_id=squadron_id)
         )
-
-
-async def get_operator_from_sn(db: AsyncSession, service_no: str):
-    operator = await OperatorRepository(db).get(service_no)
-    if operator is None:
-        raise ValueError("Operator not found")
-    return operator
 
 
 async def get_operators_from_sqn(db: AsyncSession, squadron: str):

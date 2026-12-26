@@ -65,12 +65,12 @@ def override_dependency():
 # 5. For service tests, which use no database
 @pytest.fixture
 def repos():
-    """Repos of mocks that accept only the real methods and arguments. Every method returns None by default."""
+    """Repos of mocks that accept only the real methods and arguments, and find nothing by default."""
     repos = Repos(session=None)
     for name, repository in vars(repos).items():
         mock = create_autospec(repository, instance=True)
         for method, _ in inspect.getmembers(type(repository), inspect.iscoroutinefunction):
-            getattr(mock, method).return_value = None
+            getattr(mock, method).return_value = [] if method.startswith("list_") else None
         setattr(repos, name, mock)
     return repos
 

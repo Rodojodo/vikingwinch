@@ -5,35 +5,8 @@ from sqlalchemy import select
 
 from domain.squadron.model import Squadron
 from domain.operator import entities
-from domain.operator.repository import OperatorRepository, get_operator_from_sn, get_operators_from_sqn
+from domain.operator.repository import OperatorRepository, get_operators_from_sqn
 from domain.operator.model import Operator
-
-
-
-@pytest.mark.asyncio
-async def test_get_operator_from_sn_success(db_session):
-    # Arrange: Seed test database
-    mock_operator = Operator(
-        service_no="12345678",
-        auth_subject="a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
-        name="Joe Bloggs",
-        squadron_id="123 VGS",
-        qualification_level="instructor"
-    )
-    db_session.add(mock_operator)
-    await db_session.commit()
-
-    # Act
-    result = await get_operator_from_sn(db_session, service_no="12345678")
-
-    # Assert
-    assert result is not None
-    assert result.name == "Joe Bloggs"
-
-@pytest.mark.asyncio
-async def test_get_operator_from_sn_miss(db_session):
-    with pytest.raises(ValueError):
-        await get_operator_from_sn(db_session, service_no="12345678")
 
 
 
@@ -151,3 +124,16 @@ async def test_update_identity_changes_only_that_operators_name_and_squadron(db_
         ("OP-1", "user_1", "Jane Jones", "B VGS", "operator"),
         ("OP-2", "user_2", "Jane Smith", "A VGS", "operator"),
     ]
+
+
+@pytest.mark.asyncio
+async def test_list_for_squadron_returns_only_that_squadrons_operators(db_session):
+    operators = OperatorRepository(db_session)
+    await operators.add(NEW_JANE)
+    await operators.add(replace(NEW_JANE, service_no="OP-2", auth_subject="user_2"))
+    await operators.add(replace(NEW_JANE, service_no="OP-3", auth_subject="user_3", squadron_id="B VGS"))
+
+    listed = await operators.list_for_squadron("A VGS")
+
+    assert sorted(listed, key=lambda operator: operator.service_no) == [JANE, replace(JANE, service_no="OP-2")]
+    assert await operators.list_for_squadron("EMPTY VGS") == []
